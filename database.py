@@ -279,6 +279,20 @@ SQLITE_SCHEMA = [
         UNIQUE(lineup_id, player_id)
     )""",
 
+    """CREATE TABLE IF NOT EXISTS lineup_games (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        lineup_id INTEGER NOT NULL,
+        game_date TEXT NOT NULL,
+        opponent TEXT NOT NULL,
+        minutes_played REAL DEFAULT 0,
+        pts_scored INTEGER DEFAULT 0,
+        pts_allowed INTEGER DEFAULT 0,
+        result TEXT CHECK(result IN ('W','L',NULL)),
+        notes TEXT DEFAULT '',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (lineup_id) REFERENCES lineups(id) ON DELETE CASCADE
+    )""",
+
     """CREATE TABLE IF NOT EXISTS team_schedule (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         game_date TEXT NOT NULL,
@@ -467,6 +481,19 @@ PG_SCHEMA = [
         slot_position TEXT NOT NULL,
         slot_order INTEGER NOT NULL DEFAULT 1,
         UNIQUE(lineup_id, player_id)
+    )""",
+
+    """CREATE TABLE IF NOT EXISTS lineup_games (
+        id SERIAL PRIMARY KEY,
+        lineup_id INTEGER NOT NULL REFERENCES lineups(id) ON DELETE CASCADE,
+        game_date TEXT NOT NULL,
+        opponent TEXT NOT NULL,
+        minutes_played REAL DEFAULT 0,
+        pts_scored INTEGER DEFAULT 0,
+        pts_allowed INTEGER DEFAULT 0,
+        result TEXT,
+        notes TEXT DEFAULT '',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )""",
 
     """CREATE TABLE IF NOT EXISTS team_schedule (

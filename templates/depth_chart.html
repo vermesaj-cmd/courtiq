@@ -1,244 +1,279 @@
 {% extends "base.html" %}
-{% block title %}Depth Chart — CourtIQ{% endblock %}
+{% block title %}Lineups — CourtIQ{% endblock %}
 
 {% block content %}
+<style>
+    .court-container { position: relative; width: 100%; max-width: 520px; margin: 0 auto; }
+    .court-container svg { width: 100%; }
+    .court-slot {
+        position: absolute;
+        width: 90px;
+        min-height: 50px;
+        border: 2px dashed var(--cq-border);
+        border-radius: 10px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
+        z-index: 2;
+    }
+    .court-slot.drag-over { border-color: var(--cq-accent); background: var(--cq-accent-soft); box-shadow: 0 0 12px rgba(91,123,245,0.2); }
+    .court-slot.filled { border-color: var(--cq-border); background: rgba(20,23,32,0.9); backdrop-filter: blur(4px); border-style: solid; }
+    .court-slot .slot-pos { font-size: 0.55rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--cq-muted); }
+    .court-slot .slot-name { font-size: 0.72rem; font-weight: 700; color: #fff; white-space: nowrap; }
+    .court-slot .slot-stats { font-size: 0.58rem; color: var(--cq-muted); white-space: nowrap; }
+    .court-slot .slot-empty { font-size: 0.6rem; color: #353a52; }
+    .slot-PG { left: 50%; transform: translateX(-50%); bottom: 6%; }
+    .slot-SG { right: 10%; bottom: 18%; }
+    .slot-SF { right: 5%; top: 32%; }
+    .slot-PF { left: 5%; top: 32%; }
+    .slot-C { left: 50%; transform: translateX(-50%); top: 18%; }
+    .bench-row { display: flex; gap: 6px; flex-wrap: wrap; padding: 0.5rem; min-height: 44px; border: 2px dashed var(--cq-border); border-radius: 10px; }
+    .bench-row.drag-over { border-color: var(--cq-accent); background: var(--cq-accent-soft); }
+    .pool-chip {
+        display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px;
+        background: var(--cq-surface); border: 1px solid var(--cq-border); border-radius: 8px;
+        cursor: grab; font-size: 0.75rem; white-space: nowrap; transition: border-color 0.15s;
+    }
+    .pool-chip:hover { border-color: var(--cq-accent); }
+    .pool-chip:active { cursor: grabbing; }
+    .pool-chip.dragging { opacity: 0.3; }
+    .pool-chip .chip-stats { font-size: 0.6rem; color: var(--cq-muted); margin-left: 2px; }
+    .game-row { font-size: 0.78rem; }
+    .game-row td { padding: 0.35rem 0.5rem; }
+    .diff-pos { color: #5ec48e; }
+    .diff-neg { color: #e87070; }
+    .lineup-card { background: var(--cq-card); border: 1px solid var(--cq-border); border-radius: 12px; padding: 0.75rem; margin-bottom: 0.5rem; transition: border-color 0.15s; }
+    .lineup-card:hover { border-color: var(--cq-accent); }
+    .lineup-card .lineup-record { font-size: 0.7rem; font-weight: 700; }
+    .lineup-card .lineup-players { font-size: 0.68rem; color: var(--cq-muted); }
+</style>
+
 <div class="d-flex justify-content-between align-items-center mb-3">
-    <h3 class="fw-bold mb-0"><i class="bi bi-diagram-3"></i> Depth Chart</h3>
-    <div class="d-flex gap-2 align-items-center">
-        {% if lineups %}
-        <select class="form-select form-select-sm" style="width:auto;" id="lineup-selector" onchange="if(this.value) location.href='/depth-chart?lineup_id='+this.value">
-            <option value="">Load Lineup...</option>
-            {% for l in lineups %}
-            <option value="{{ l.id }}" {% if active_lineup and active_lineup.id == l.id %}selected{% endif %}>{{ l.name }}</option>
-            {% endfor %}
-        </select>
-        {% endif %}
-    </div>
+    <h3 class="fw-bold mb-0"><i class="bi bi-diagram-3"></i> Lineups</h3>
+    {% if lineups %}
+    <select class="form-select form-select-sm" style="width:auto;font-size:0.8rem;" id="lineup-selector" onchange="if(this.value) location.href='/depth-chart?lineup_id='+this.value; else location.href='/depth-chart';">
+        <option value="">New Lineup</option>
+        {% for l in lineups %}
+        <option value="{{ l.id }}" {% if active_lineup and active_lineup.id == l.id %}selected{% endif %}>{{ l.name }}{% if l.gp > 0 %} ({{ l.wins }}-{{ l.losses }}){% endif %}</option>
+        {% endfor %}
+    </select>
+    {% endif %}
 </div>
 
-<div class="row g-4">
-    <!-- Player Pool -->
-    <div class="col-lg-3">
-        <div class="card">
-            <div class="card-header"><i class="bi bi-people"></i> Player Pool</div>
-            <div class="card-body" id="player-pool">
+<div class="row g-3">
+    <!-- Left: Player Pool + Saved Lineups -->
+    <div class="col-lg-3 col-md-4">
+        <div class="card mb-3">
+            <div class="card-header" style="font-size:0.75rem;"><i class="bi bi-people"></i> Players</div>
+            <div class="card-body p-2" id="player-pool">
                 {% for p in players %}
-                <div class="player-chip" draggable="true" data-player-id="{{ p.id }}" data-position="{{ p.position }}">
-                    <span class="pos-badge pos-{{ p.position }}" style="width:24px;height:24px;line-height:24px;font-size:0.65rem;">{{ p.position }}</span>
+                <div class="pool-chip" draggable="true" data-player-id="{{ p.id }}" data-position="{{ p.position }}"
+                     data-ppg="{{ p.ppg }}" data-rpg="{{ p.rpg }}" data-apg="{{ p.apg }}"
+                     data-name="{{ p.first_name[0] }}. {{ p.last_name }}">
+                    <span class="pos-badge pos-{{ p.position }}" style="width:20px;height:20px;line-height:20px;font-size:0.55rem;">{{ p.position }}</span>
                     {% if p.jersey_number %}#{{ p.jersey_number }}{% endif %}
                     {{ p.first_name[0] }}. {{ p.last_name }}
+                    <span class="chip-stats">{{ p.ppg }}p</span>
                 </div>
                 {% endfor %}
                 {% if not players %}
-                <p class="text-muted text-center mb-0">No active players.</p>
+                <p class="text-muted text-center mb-0" style="font-size:0.78rem;">No active players.</p>
                 {% endif %}
-            </div>
-        </div>
-    </div>
-
-    <!-- Lineup Grid -->
-    <div class="col-lg-9">
-        <div class="card mb-3">
-            <div class="card-body">
-                <div class="table-responsive">
-                    <table class="table mb-0" style="table-layout:fixed;">
-                        <thead>
-                            <tr>
-                                <th style="width:80px;"></th>
-                                {% for pos in positions %}
-                                <th class="text-center"><span class="pos-badge pos-{{ pos }}">{{ pos }}</span></th>
-                                {% endfor %}
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr>
-                                <td class="text-muted" style="font-size:0.75rem;text-transform:uppercase;">Starter</td>
-                                {% for pos in positions %}
-                                <td><div class="drop-zone" data-position="{{ pos }}" data-order="1"><span class="drop-zone-label">Drop here</span></div></td>
-                                {% endfor %}
-                            </tr>
-                            <tr>
-                                <td class="text-muted" style="font-size:0.75rem;text-transform:uppercase;">Bench</td>
-                                {% for pos in positions %}
-                                <td><div class="drop-zone" data-position="{{ pos }}" data-order="2"><span class="drop-zone-label">Drop here</span></div></td>
-                                {% endfor %}
-                            </tr>
-                            <tr>
-                                <td class="text-muted" style="font-size:0.75rem;text-transform:uppercase;">DNP</td>
-                                {% for pos in positions %}
-                                <td><div class="drop-zone" data-position="{{ pos }}" data-order="3"><span class="drop-zone-label">Drop here</span></div></td>
-                                {% endfor %}
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-
-        <!-- Lineup Stats -->
-        <div class="card mb-3" id="lineup-stats-card">
-            <div class="card-header"><i class="bi bi-graph-up"></i> Starting Lineup Stats</div>
-            <div class="card-body">
-                <div class="row text-center" id="lineup-stats">
-                    <div class="col"><div class="stat-value" style="font-size:1.3rem;" id="ls-ppg">—</div><div class="stat-label">PPG</div></div>
-                    <div class="col"><div class="stat-value" style="font-size:1.3rem;" id="ls-rpg">—</div><div class="stat-label">RPG</div></div>
-                    <div class="col"><div class="stat-value" style="font-size:1.3rem;" id="ls-apg">—</div><div class="stat-label">APG</div></div>
-                    <div class="col"><div class="stat-value" style="font-size:1.3rem;" id="ls-fg">—</div><div class="stat-label">FG%</div></div>
-                    <div class="col"><div class="stat-value" style="font-size:1.3rem;" id="ls-3pt">—</div><div class="stat-label">3PT%</div></div>
-                    <div class="col"><div class="stat-value" style="font-size:1.3rem;" id="ls-ft">—</div><div class="stat-label">FT%</div></div>
-                    <div class="col"><div class="stat-value" style="font-size:1.3rem;" id="ls-height">—</div><div class="stat-label">Avg Height</div></div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Lineup Shot Chart -->
-        <div class="card mb-3" id="lineup-shotchart-card">
-            <div class="card-header"><i class="bi bi-grid-3x3"></i> Lineup Shot Chart</div>
-            <div class="card-body text-center" style="background: #0d1117; border-radius: 0 0 10px 10px;">
-                <div id="shotchart-empty" class="py-4 text-muted">
-                    <i class="bi bi-crosshair" style="font-size:2rem;"></i>
-                    <p class="mb-0 mt-2">Drag players to starter slots to see the combined shot chart</p>
-                </div>
-                <svg id="lineup-court" viewBox="0 0 500 470" style="max-width:480px; width:100%; margin:0 auto; display:none;">
-                    <defs>
-                        <radialGradient id="lcGlow" cx="50%" cy="90%" r="60%">
-                            <stop offset="0%" stop-color="#1a1f2e"/>
-                            <stop offset="100%" stop-color="#0d1117"/>
-                        </radialGradient>
-                        <radialGradient id="lcHot" cx="50%" cy="50%" r="50%">
-                            <stop offset="0%" stop-color="rgba(76,175,80,0.75)"/>
-                            <stop offset="100%" stop-color="rgba(56,142,60,0.45)"/>
-                        </radialGradient>
-                        <radialGradient id="lcAvg" cx="50%" cy="50%" r="50%">
-                            <stop offset="0%" stop-color="rgba(255,193,7,0.7)"/>
-                            <stop offset="100%" stop-color="rgba(245,127,23,0.4)"/>
-                        </radialGradient>
-                        <radialGradient id="lcCold" cx="50%" cy="50%" r="50%">
-                            <stop offset="0%" stop-color="rgba(239,83,80,0.7)"/>
-                            <stop offset="100%" stop-color="rgba(198,40,40,0.4)"/>
-                        </radialGradient>
-                    </defs>
-
-                    <rect x="0" y="0" width="500" height="470" fill="url(#lcGlow)" rx="4"/>
-
-                    <!-- Zones -->
-                    <path class="lc-zone" data-z="10" d="M 30,160 L 470,160 L 470,0 L 0,0 L 0,160 Z" fill="#161b22"/>
-                    <polygon class="lc-zone" data-z="9" points="0,160 30,160 30,310 0,310" fill="#161b22"/>
-                    <polygon class="lc-zone" data-z="11" points="500,160 470,160 470,310 500,310" fill="#161b22"/>
-                    <rect class="lc-zone" data-z="7" x="0" y="310" width="30" height="160" fill="#161b22"/>
-                    <rect class="lc-zone" data-z="8" x="470" y="310" width="30" height="160" fill="#161b22"/>
-                    <polygon class="lc-zone" data-z="5" points="30,310 170,280 170,160 30,160" fill="#161b22"/>
-                    <polygon class="lc-zone" data-z="6" points="470,310 330,280 330,160 470,160" fill="#161b22"/>
-                    <polygon class="lc-zone" data-z="3" points="30,470 170,470 170,280 30,310" fill="#161b22"/>
-                    <polygon class="lc-zone" data-z="4" points="470,470 330,470 330,280 470,310" fill="#161b22"/>
-                    <path class="lc-zone" data-z="2" d="M 170,280 L 330,280 L 330,470 L 170,470 Z" fill="#161b22"/>
-                    <circle class="lc-zone" data-z="1" cx="250" cy="418" r="38" fill="#161b22"/>
-
-                    <!-- Court lines -->
-                    <rect x="0" y="0" width="500" height="470" fill="none" stroke="#30363d" stroke-width="2.5" rx="4"/>
-                    <path d="M 30,470 L 30,310 Q 30,145 250,125 Q 470,145 470,310 L 470,470" fill="none" stroke="rgba(255,255,255,0.25)" stroke-width="2"/>
-                    <rect x="170" y="280" width="160" height="190" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="1.5"/>
-                    <circle cx="250" cy="280" r="60" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="1.5" stroke-dasharray="6,4"/>
-                    <line x1="218" y1="435" x2="282" y2="435" stroke="rgba(255,255,255,0.4)" stroke-width="3"/>
-                    <circle cx="250" cy="424" r="9" fill="none" stroke="#5b7bf5" stroke-width="2.5"/>
-                    <line x1="244" y1="432" x2="241" y2="445" stroke="rgba(255,255,255,0.15)" stroke-width="1"/>
-                    <line x1="250" y1="433" x2="250" y2="447" stroke="rgba(255,255,255,0.15)" stroke-width="1"/>
-                    <line x1="256" y1="432" x2="259" y2="445" stroke="rgba(255,255,255,0.15)" stroke-width="1"/>
-                    <path d="M 234,440 Q 234,400 250,395 Q 266,400 266,440" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>
-
-                    <!-- FG% labels -->
-                    <text class="zone-pct" data-lc-pct="1" x="250" y="410">—</text>
-                    <text class="zone-pct" data-lc-pct="2" x="250" y="340">—</text>
-                    <text class="zone-pct" data-lc-pct="3" x="100" y="385">—</text>
-                    <text class="zone-pct" data-lc-pct="4" x="400" y="385">—</text>
-                    <text class="zone-pct" data-lc-pct="5" x="100" y="235">—</text>
-                    <text class="zone-pct" data-lc-pct="6" x="400" y="235">—</text>
-                    <text class="zone-pct" data-lc-pct="7" x="15" y="385">—</text>
-                    <text class="zone-pct" data-lc-pct="8" x="485" y="385">—</text>
-                    <text class="zone-pct" data-lc-pct="9" x="15" y="235">—</text>
-                    <text class="zone-pct" data-lc-pct="10" x="250" y="75">—</text>
-                    <text class="zone-pct" data-lc-pct="11" x="485" y="235">—</text>
-
-                    <!-- Made/Attempted -->
-                    <text class="zone-detail" data-lc-det="1" x="250" y="425"></text>
-                    <text class="zone-detail" data-lc-det="2" x="250" y="355"></text>
-                    <text class="zone-detail" data-lc-det="3" x="100" y="400"></text>
-                    <text class="zone-detail" data-lc-det="4" x="400" y="400"></text>
-                    <text class="zone-detail" data-lc-det="5" x="100" y="250"></text>
-                    <text class="zone-detail" data-lc-det="6" x="400" y="250"></text>
-                    <text class="zone-detail" data-lc-det="7" x="15" y="400"></text>
-                    <text class="zone-detail" data-lc-det="8" x="485" y="400"></text>
-                    <text class="zone-detail" data-lc-det="9" x="15" y="250"></text>
-                    <text class="zone-detail" data-lc-det="10" x="250" y="90"></text>
-                    <text class="zone-detail" data-lc-det="11" x="485" y="250"></text>
-
-                    <!-- Zone names -->
-                    <text class="zone-name" data-lc-name="1" x="250" y="397">RIM</text>
-                    <text class="zone-name" data-lc-name="2" x="250" y="325">PAINT</text>
-                    <text class="zone-name" data-lc-name="3" x="100" y="370">L MID</text>
-                    <text class="zone-name" data-lc-name="4" x="400" y="370">R MID</text>
-                    <text class="zone-name" data-lc-name="5" x="100" y="220">L ELBOW</text>
-                    <text class="zone-name" data-lc-name="6" x="400" y="220">R ELBOW</text>
-                    <text class="zone-name" data-lc-name="7" x="15" y="370">LC3</text>
-                    <text class="zone-name" data-lc-name="8" x="485" y="370">RC3</text>
-                    <text class="zone-name" data-lc-name="9" x="15" y="220">LW3</text>
-                    <text class="zone-name" data-lc-name="10" x="250" y="60">TOP 3</text>
-                    <text class="zone-name" data-lc-name="11" x="485" y="220">RW3</text>
-                </svg>
-                <!-- Legend -->
-                <div id="shotchart-legend" class="d-none mt-2">
-                    <div class="d-flex justify-content-center gap-4 flex-wrap" style="font-size:0.75rem;">
-                        <span><span class="legend-swatch" style="background: linear-gradient(135deg, rgba(76,175,80,0.75), rgba(56,142,60,0.5));"></span> Hot (&ge;45%)</span>
-                        <span><span class="legend-swatch" style="background: linear-gradient(135deg, rgba(255,193,7,0.7), rgba(245,127,23,0.45));"></span> Avg (30–45%)</span>
-                        <span><span class="legend-swatch" style="background: linear-gradient(135deg, rgba(239,83,80,0.7), rgba(198,40,40,0.45));"></span> Cold (&lt;30%)</span>
-                        <span><span class="legend-swatch" style="background:#161b22; border:1px solid #30363d;"></span> No Data</span>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Save Lineup -->
-        <div class="card">
-            <div class="card-header">Save Lineup</div>
-            <div class="card-body">
-                <form method="post" action="/depth-chart/save" id="save-lineup-form">
-                    {% if active_lineup %}
-                    <input type="hidden" name="lineup_id" value="{{ active_lineup.id }}">
-                    {% endif %}
-                    <input type="hidden" name="slot_data" id="slot-data">
-                    <div class="row g-2 align-items-end">
-                        <div class="col-md-4">
-                            <label class="form-label">Lineup Name</label>
-                            <input type="text" class="form-control" name="lineup_name" value="{{ active_lineup.name if active_lineup else '' }}" placeholder="e.g. Starting 5">
-                        </div>
-                        <div class="col-md-5">
-                            <label class="form-label">Description</label>
-                            <input type="text" class="form-control" name="lineup_description" value="{{ active_lineup.description if active_lineup else '' }}" placeholder="Optional notes">
-                        </div>
-                        <div class="col-md-3">
-                            <button type="submit" class="btn btn-warning w-100"><i class="bi bi-save"></i> Save Lineup</button>
-                        </div>
-                    </div>
-                </form>
             </div>
         </div>
 
         <!-- Saved Lineups -->
         {% if lineups %}
-        <div class="card mt-3">
-            <div class="card-header">Saved Lineups</div>
+        <div class="card">
+            <div class="card-header" style="font-size:0.75rem;"><i class="bi bi-collection"></i> Saved Lineups</div>
+            <div class="card-body p-2">
+                {% for l in lineups %}
+                <div class="lineup-card {% if active_lineup and active_lineup.id == l.id %}border-primary{% endif %}">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <a href="/depth-chart?lineup_id={{ l.id }}" class="text-warning text-decoration-none fw-bold" style="font-size:0.82rem;">{{ l.name }}</a>
+                        <form method="post" action="/lineups/{{ l.id }}/delete" class="delete-form d-inline">
+                            <button type="submit" class="btn btn-sm btn-outline-danger" style="padding:0 3px;font-size:0.6rem;"><i class="bi bi-x"></i></button>
+                        </form>
+                    </div>
+                    {% if l.gp > 0 %}
+                    <div class="lineup-record">
+                        <span class="{% if l.wins > l.losses %}diff-pos{% elif l.losses > l.wins %}diff-neg{% else %}text-muted{% endif %}">{{ l.wins }}-{{ l.losses }}</span>
+                        <span class="text-muted" style="font-size:0.62rem;">·
+                        {% if l.avg_diff > 0 %}+{% endif %}{{ l.avg_diff }} avg</span>
+                    </div>
+                    {% endif %}
+                    {% if l.starters %}
+                    <div class="lineup-players">{{ l.starters|map(attribute='last_name')|join(', ') }}</div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Center: Visual Court -->
+    <div class="col-lg-5 col-md-8">
+        <!-- Court -->
+        <div class="card mb-3">
+            <div class="card-header d-flex justify-content-between" style="font-size:0.75rem;">
+                <span><i class="bi bi-dribbble"></i> Starting Five</span>
+                <div class="d-flex gap-2" id="lineup-stats-inline" style="font-size:0.72rem;">
+                    <span class="text-muted"><strong id="ls-ppg" class="text-white">—</strong> PPG</span>
+                    <span class="text-muted"><strong id="ls-rpg" class="text-white">—</strong> RPG</span>
+                    <span class="text-muted"><strong id="ls-apg" class="text-white">—</strong> APG</span>
+                    <span class="text-muted"><strong id="ls-fg" class="text-white">—</strong> FG%</span>
+                    <span class="text-muted"><strong id="ls-height" class="text-white">—</strong> HT</span>
+                </div>
+            </div>
+            <div class="card-body p-0" style="background: #0c0e14;">
+                <div class="court-container" style="aspect-ratio: 500/400;">
+                    <!-- Court SVG background -->
+                    <svg viewBox="0 0 500 400" style="position:absolute;top:0;left:0;width:100%;height:100%;" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="500" height="400" fill="#0c0e14" rx="0"/>
+                        <rect x="30" y="0" width="440" height="400" fill="none" stroke="rgba(91,123,245,0.12)" stroke-width="2"/>
+                        <path d="M 30,400 L 30,240 Q 30,80 250,60 Q 470,80 470,240 L 470,400" fill="none" stroke="rgba(91,123,245,0.1)" stroke-width="1.5"/>
+                        <rect x="170" y="210" width="160" height="190" fill="none" stroke="rgba(91,123,245,0.1)" stroke-width="1.5"/>
+                        <circle cx="250" cy="210" r="60" fill="none" stroke="rgba(91,123,245,0.06)" stroke-width="1.5" stroke-dasharray="6,4"/>
+                        <line x1="218" y1="368" x2="282" y2="368" stroke="rgba(91,123,245,0.2)" stroke-width="3"/>
+                        <circle cx="250" cy="355" r="9" fill="none" stroke="rgba(91,123,245,0.2)" stroke-width="2"/>
+                    </svg>
+                    <!-- Drop slots -->
+                    {% for pos in positions %}
+                    <div class="court-slot slot-{{ pos }} drop-zone" data-position="{{ pos }}" data-order="1">
+                        <div class="slot-pos">{{ pos }}</div>
+                        <div class="slot-empty">drop</div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Bench Row -->
+        <div class="card mb-3">
+            <div class="card-header" style="font-size:0.75rem;"><i class="bi bi-people"></i> Bench</div>
+            <div class="card-body p-2">
+                <div class="bench-row drop-zone" data-position="BENCH" data-order="2">
+                    <span class="text-muted" style="font-size:0.65rem;" id="bench-label">Drag players here</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Save -->
+        <div class="card mb-3">
+            <div class="card-body p-2">
+                <form method="post" action="/depth-chart/save" id="save-lineup-form">
+                    {% if active_lineup %}
+                    <input type="hidden" name="lineup_id" value="{{ active_lineup.id }}">
+                    {% endif %}
+                    <input type="hidden" name="slot_data" id="slot-data">
+                    <div class="d-flex gap-2">
+                        <input type="text" class="form-control form-control-sm" name="lineup_name" value="{{ active_lineup.name if active_lineup else '' }}" placeholder="Lineup name" style="font-size:0.8rem;">
+                        <input type="text" class="form-control form-control-sm" name="lineup_description" value="{{ active_lineup.description if active_lineup else '' }}" placeholder="Notes" style="font-size:0.8rem;">
+                        <button type="submit" class="btn btn-warning btn-sm" style="white-space:nowrap;font-size:0.78rem;"><i class="bi bi-save"></i> Save</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right: Game Log + Performance -->
+    <div class="col-lg-4">
+        <!-- Log a Game for this Lineup -->
+        {% if active_lineup %}
+        <div class="card mb-3">
+            <div class="card-header" style="font-size:0.75rem;"><i class="bi bi-journal-plus"></i> Log Game for "{{ active_lineup.name }}"</div>
+            <div class="card-body p-2">
+                <form method="post" action="/lineups/{{ active_lineup.id }}/log-game">
+                    <div class="row g-2 mb-2">
+                        <div class="col-6">
+                            <input type="date" class="form-control form-control-sm" name="game_date" required style="font-size:0.78rem;">
+                        </div>
+                        <div class="col-6">
+                            <input type="text" class="form-control form-control-sm" name="opponent" placeholder="Opponent" required style="font-size:0.78rem;">
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-3">
+                            <input type="number" class="form-control form-control-sm" name="minutes_played" placeholder="MIN" min="0" step="0.1" style="font-size:0.78rem;">
+                        </div>
+                        <div class="col-3">
+                            <input type="number" class="form-control form-control-sm" name="pts_scored" placeholder="PTS For" min="0" style="font-size:0.78rem;">
+                        </div>
+                        <div class="col-3">
+                            <input type="number" class="form-control form-control-sm" name="pts_allowed" placeholder="PTS Agn" min="0" style="font-size:0.78rem;">
+                        </div>
+                        <div class="col-3">
+                            <select class="form-select form-select-sm" name="result" style="font-size:0.78rem;">
+                                <option value="">W/L</option>
+                                <option value="W">W</option>
+                                <option value="L">L</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <input type="text" class="form-control form-control-sm" name="notes" placeholder="Notes (optional)" style="font-size:0.78rem;">
+                        <button type="submit" class="btn btn-warning btn-sm" style="white-space:nowrap;font-size:0.78rem;"><i class="bi bi-plus"></i> Log</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Game History -->
+        {% if lineup_games %}
+        <div class="card mb-3">
+            <div class="card-header d-flex justify-content-between" style="font-size:0.75rem;">
+                <span><i class="bi bi-clock-history"></i> Game History</span>
+                {% set wins = lineup_games|selectattr('result', 'eq', 'W')|list|length %}
+                {% set losses = lineup_games|selectattr('result', 'eq', 'L')|list|length %}
+                <span class="{% if wins > losses %}diff-pos{% elif losses > wins %}diff-neg{% else %}text-muted{% endif %} fw-bold">{{ wins }}-{{ losses }}</span>
+            </div>
             <div class="card-body p-0">
+                <!-- Summary Stats -->
+                <div class="d-flex justify-content-around text-center p-2" style="border-bottom:1px solid var(--cq-border);">
+                    {% set total_scored = lineup_games|sum(attribute='pts_scored') %}
+                    {% set total_allowed = lineup_games|sum(attribute='pts_allowed') %}
+                    {% set gp = lineup_games|length %}
+                    <div>
+                        <div style="font-size:1.1rem;font-weight:800;color:#fff;">{{ (total_scored / gp)|round(1) if gp else 0 }}</div>
+                        <div style="font-size:0.55rem;text-transform:uppercase;letter-spacing:1px;color:var(--cq-muted);font-weight:600;">PPG For</div>
+                    </div>
+                    <div>
+                        <div style="font-size:1.1rem;font-weight:800;color:#fff;">{{ (total_allowed / gp)|round(1) if gp else 0 }}</div>
+                        <div style="font-size:0.55rem;text-transform:uppercase;letter-spacing:1px;color:var(--cq-muted);font-weight:600;">PPG Agn</div>
+                    </div>
+                    <div>
+                        {% set avg_diff = ((total_scored - total_allowed) / gp)|round(1) if gp else 0 %}
+                        <div style="font-size:1.1rem;font-weight:800;" class="{% if avg_diff > 0 %}diff-pos{% elif avg_diff < 0 %}diff-neg{% else %}text-white{% endif %}">{% if avg_diff > 0 %}+{% endif %}{{ avg_diff }}</div>
+                        <div style="font-size:0.55rem;text-transform:uppercase;letter-spacing:1px;color:var(--cq-muted);font-weight:600;">+/-</div>
+                    </div>
+                    <div>
+                        {% set total_min = lineup_games|sum(attribute='minutes_played') %}
+                        <div style="font-size:1.1rem;font-weight:800;color:#fff;">{{ (total_min / gp)|round(1) if gp else 0 }}</div>
+                        <div style="font-size:0.55rem;text-transform:uppercase;letter-spacing:1px;color:var(--cq-muted);font-weight:600;">MPG</div>
+                    </div>
+                </div>
+                <!-- Game List -->
                 <div class="table-responsive">
-                    <table class="table table-hover mb-0">
-                        <thead><tr><th>Name</th><th>Description</th><th></th></tr></thead>
+                    <table class="table table-sm mb-0">
+                        <thead><tr style="font-size:0.6rem;text-transform:uppercase;letter-spacing:0.5px;"><th>Date</th><th>Opp</th><th></th><th>Score</th><th>+/-</th><th>MIN</th><th></th></tr></thead>
                         <tbody>
-                            {% for l in lineups %}
-                            <tr>
-                                <td><a href="/depth-chart?lineup_id={{ l.id }}" class="text-warning text-decoration-none">{{ l.name }}</a></td>
-                                <td class="text-muted">{{ l.description or '—' }}</td>
+                            {% for g in lineup_games %}
+                            <tr class="game-row">
+                                <td style="white-space:nowrap;">{{ g.game_date }}</td>
+                                <td>{{ g.opponent }}</td>
+                                <td>{% if g.result %}<span class="badge {% if g.result == 'W' %}bg-success{% else %}bg-danger{% endif %}" style="font-size:0.55rem;">{{ g.result }}</span>{% endif %}</td>
+                                <td>{{ g.pts_scored }}-{{ g.pts_allowed }}</td>
                                 <td>
-                                    <form method="post" action="/lineups/{{ l.id }}/delete" class="delete-form d-inline">
-                                        <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+                                    {% set diff = g.pts_scored - g.pts_allowed %}
+                                    <span class="{% if diff > 0 %}diff-pos{% elif diff < 0 %}diff-neg{% else %}text-muted{% endif %} fw-bold">{% if diff > 0 %}+{% endif %}{{ diff }}</span>
+                                </td>
+                                <td>{{ g.minutes_played }}</td>
+                                <td>
+                                    <form method="post" action="/lineup-games/{{ g.id }}/delete" class="delete-form d-inline">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger" style="padding:0 3px;font-size:0.55rem;"><i class="bi bi-x"></i></button>
                                     </form>
                                 </td>
                             </tr>
@@ -246,6 +281,16 @@
                         </tbody>
                     </table>
                 </div>
+            </div>
+        </div>
+        {% endif %}
+
+        {% else %}
+        <!-- No lineup selected -->
+        <div class="card">
+            <div class="card-body text-center text-muted p-4">
+                <i class="bi bi-journal-text" style="font-size:1.5rem;"></i>
+                <p class="mt-2 mb-0" style="font-size:0.82rem;">Select or create a lineup to log games and track performance.</p>
             </div>
         </div>
         {% endif %}
@@ -257,8 +302,14 @@
 <script>
 const preloadedSlots = {{ slots|tojson }};
 
-// Drag and Drop
-document.querySelectorAll('.player-chip').forEach(chip => {
+function createChip(playerId) {
+    const src = document.querySelector(`.pool-chip[data-player-id="${playerId}"]`);
+    if (!src) return null;
+    return src;
+}
+
+// Drag from pool chips
+document.querySelectorAll('.pool-chip').forEach(chip => {
     chip.addEventListener('dragstart', e => {
         e.dataTransfer.setData('text/plain', chip.dataset.playerId);
         e.dataTransfer.effectAllowed = 'move';
@@ -267,50 +318,103 @@ document.querySelectorAll('.player-chip').forEach(chip => {
     chip.addEventListener('dragend', () => chip.classList.remove('dragging'));
 });
 
-document.querySelectorAll('.drop-zone').forEach(zone => {
-    zone.addEventListener('dragover', e => {
+// Court slots (starters)
+document.querySelectorAll('.court-slot').forEach(slot => {
+    slot.addEventListener('dragover', e => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; slot.classList.add('drag-over'); });
+    slot.addEventListener('dragleave', () => slot.classList.remove('drag-over'));
+    slot.addEventListener('drop', e => {
         e.preventDefault();
-        e.dataTransfer.dropEffect = 'move';
-        zone.classList.add('drag-over');
-    });
-    zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
-    zone.addEventListener('drop', e => {
-        e.preventDefault();
-        zone.classList.remove('drag-over');
+        slot.classList.remove('drag-over');
         const playerId = e.dataTransfer.getData('text/plain');
-        const chip = document.querySelector(`.player-chip[data-player-id="${playerId}"]`);
+        const chip = document.querySelector(`.pool-chip[data-player-id="${playerId}"]`);
         if (!chip) return;
 
-        // Remove existing player from this zone
-        const existing = zone.querySelector('.player-chip');
-        if (existing) document.getElementById('player-pool').appendChild(existing);
+        // If slot already has a player, return them to pool
+        const existing = slot.querySelector('.pool-chip');
+        if (existing) returnToPool(existing);
 
-        // Remove the drop label
-        const label = zone.querySelector('.drop-zone-label');
-        if (label) label.style.display = 'none';
-
-        zone.appendChild(chip);
-
-        if (zone.dataset.order === '1') updateLineupStats();
+        placeOnCourt(chip, slot);
+        updateLineupStats();
     });
 
-    // Double-click to return to pool
-    zone.addEventListener('dblclick', () => {
-        const chip = zone.querySelector('.player-chip');
+    slot.addEventListener('dblclick', () => {
+        const chip = slot.querySelector('.pool-chip');
         if (chip) {
-            document.getElementById('player-pool').appendChild(chip);
-            const label = zone.querySelector('.drop-zone-label');
-            if (label) label.style.display = '';
-            if (zone.dataset.order === '1') updateLineupStats();
+            returnToPool(chip);
+            resetSlot(slot);
+            updateLineupStats();
         }
     });
 });
 
+// Bench row
+const benchRow = document.querySelector('.bench-row');
+benchRow.addEventListener('dragover', e => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; benchRow.classList.add('drag-over'); });
+benchRow.addEventListener('dragleave', () => benchRow.classList.remove('drag-over'));
+benchRow.addEventListener('drop', e => {
+    e.preventDefault();
+    benchRow.classList.remove('drag-over');
+    const playerId = e.dataTransfer.getData('text/plain');
+    const chip = document.querySelector(`.pool-chip[data-player-id="${playerId}"]`);
+    if (!chip) return;
+
+    // Remove from court slot if was there
+    const parentSlot = chip.closest('.court-slot');
+    if (parentSlot) resetSlot(parentSlot);
+
+    document.getElementById('bench-label').style.display = 'none';
+    benchRow.appendChild(chip);
+    chip.style.display = '';
+    updateLineupStats();
+});
+
+function placeOnCourt(chip, slot) {
+    // Update slot display
+    slot.classList.add('filled');
+    const posLabel = slot.querySelector('.slot-pos');
+    const emptyLabel = slot.querySelector('.slot-empty');
+    let nameEl = slot.querySelector('.slot-name');
+    let statsEl = slot.querySelector('.slot-stats');
+
+    if (!nameEl) {
+        nameEl = document.createElement('div');
+        nameEl.className = 'slot-name';
+        slot.appendChild(nameEl);
+    }
+    if (!statsEl) {
+        statsEl = document.createElement('div');
+        statsEl.className = 'slot-stats';
+        slot.appendChild(statsEl);
+    }
+
+    nameEl.textContent = chip.dataset.name;
+    statsEl.textContent = chip.dataset.ppg + 'p / ' + chip.dataset.rpg + 'r / ' + chip.dataset.apg + 'a';
+    if (emptyLabel) emptyLabel.style.display = 'none';
+
+    // Hide chip but keep in DOM under the slot
+    chip.style.display = 'none';
+    slot.appendChild(chip);
+}
+
+function resetSlot(slot) {
+    slot.classList.remove('filled');
+    const nameEl = slot.querySelector('.slot-name');
+    const statsEl = slot.querySelector('.slot-stats');
+    const emptyLabel = slot.querySelector('.slot-empty');
+    if (nameEl) nameEl.remove();
+    if (statsEl) statsEl.remove();
+    if (emptyLabel) emptyLabel.style.display = '';
+}
+
+function returnToPool(chip) {
+    chip.style.display = '';
+    document.getElementById('player-pool').appendChild(chip);
+}
+
 function getStarterIds() {
-    const starterZones = document.querySelectorAll('.drop-zone[data-order="1"]');
     const ids = [];
-    starterZones.forEach(zone => {
-        const chip = zone.querySelector('.player-chip');
+    document.querySelectorAll('.court-slot').forEach(slot => {
+        const chip = slot.querySelector('.pool-chip');
         if (chip) ids.push(parseInt(chip.dataset.playerId));
     });
     return ids;
@@ -318,12 +422,10 @@ function getStarterIds() {
 
 function updateLineupStats() {
     const ids = getStarterIds();
-
     if (ids.length === 0) {
-        ['ppg','rpg','apg','fg','3pt','ft','height'].forEach(k => {
+        ['ppg','rpg','apg','fg','height'].forEach(k => {
             document.getElementById('ls-' + k).textContent = '—';
         });
-        updateLineupShotChart([]);
         return;
     }
 
@@ -338,96 +440,47 @@ function updateLineupStats() {
         document.getElementById('ls-rpg').textContent = data.total_rpg;
         document.getElementById('ls-apg').textContent = data.total_apg;
         document.getElementById('ls-fg').textContent = data.avg_fg_pct + '%';
-        document.getElementById('ls-3pt').textContent = data.avg_three_pct + '%';
-        document.getElementById('ls-ft').textContent = data.avg_ft_pct + '%';
         document.getElementById('ls-height').textContent = data.avg_height;
     });
-
-    updateLineupShotChart(ids);
 }
 
-function updateLineupShotChart(ids) {
-    const svg = document.getElementById('lineup-court');
-    const empty = document.getElementById('shotchart-empty');
-    const legend = document.getElementById('shotchart-legend');
-
-    if (ids.length === 0) {
-        svg.style.display = 'none';
-        legend.classList.add('d-none');
-        empty.style.display = '';
-        // Reset all zones
-        for (let z = 1; z <= 11; z++) {
-            const el = document.querySelector(`.lc-zone[data-z="${z}"]`);
-            if (el) el.setAttribute('fill', '#161b22');
-            const pct = document.querySelector(`[data-lc-pct="${z}"]`);
-            if (pct) pct.textContent = '—';
-            const det = document.querySelector(`[data-lc-det="${z}"]`);
-            if (det) det.textContent = '';
-        }
-        return;
-    }
-
-    svg.style.display = 'block';
-    empty.style.display = 'none';
-    legend.classList.remove('d-none');
-
-    fetch('/api/lineup-shotchart', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({player_ids: ids})
-    })
-    .then(r => r.json())
-    .then(data => {
-        data.zones.forEach(z => {
-            const el = document.querySelector(`.lc-zone[data-z="${z.zone_id}"]`);
-            const pctLabel = document.querySelector(`[data-lc-pct="${z.zone_id}"]`);
-            const detLabel = document.querySelector(`[data-lc-det="${z.zone_id}"]`);
-
-            let fill = '#161b22';
-            let pctText = '—';
-            let detText = '';
-
-            if (z.fg_attempted > 0) {
-                const pct = z.fg_pct;
-                pctText = pct.toFixed(0) + '%';
-                detText = z.fg_made + '/' + z.fg_attempted;
-                if (pct >= 45) fill = 'url(#lcHot)';
-                else if (pct >= 30) fill = 'url(#lcAvg)';
-                else fill = 'url(#lcCold)';
-            }
-
-            if (el) el.setAttribute('fill', fill);
-            if (pctLabel) pctLabel.textContent = pctText;
-            if (detLabel) detLabel.textContent = detText;
-        });
-    });
-}
-
-// Collect slot data before save
+// Save form: collect slot data
 document.getElementById('save-lineup-form').addEventListener('submit', () => {
     const entries = [];
-    document.querySelectorAll('.drop-zone').forEach(zone => {
-        const chip = zone.querySelector('.player-chip');
+    // Court slots (starters)
+    document.querySelectorAll('.court-slot').forEach(slot => {
+        const chip = slot.querySelector('.pool-chip');
         if (chip) {
             entries.push({
                 player_id: parseInt(chip.dataset.playerId),
-                position: zone.dataset.position,
-                order: parseInt(zone.dataset.order)
+                position: slot.dataset.position,
+                order: 1
             });
         }
+    });
+    // Bench
+    benchRow.querySelectorAll('.pool-chip').forEach(chip => {
+        entries.push({
+            player_id: parseInt(chip.dataset.playerId),
+            position: chip.dataset.position,
+            order: 2
+        });
     });
     document.getElementById('slot-data').value = JSON.stringify(entries);
 });
 
-// Preload slots from saved lineup
+// Preload saved lineup
 if (preloadedSlots.length > 0) {
     preloadedSlots.forEach(slot => {
-        const chip = document.querySelector(`.player-chip[data-player-id="${slot.player_id}"]`);
-        const zone = document.querySelector(`.drop-zone[data-position="${slot.slot_position}"][data-order="${slot.slot_order}"]`);
-        if (chip && zone) {
-            const label = zone.querySelector('.drop-zone-label');
-            if (label) label.style.display = 'none';
-            zone.appendChild(chip);
+        const chip = document.querySelector(`.pool-chip[data-player-id="${slot.player_id}"]`);
+        if (!chip) return;
+
+        if (slot.slot_order === 1) {
+            const courtSlot = document.querySelector(`.court-slot[data-position="${slot.slot_position}"]`);
+            if (courtSlot) placeOnCourt(chip, courtSlot);
+        } else {
+            document.getElementById('bench-label').style.display = 'none';
+            benchRow.appendChild(chip);
         }
     });
     updateLineupStats();

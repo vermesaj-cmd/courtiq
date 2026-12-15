@@ -722,24 +722,64 @@ def delete_goal(goal_id):
 @app.route("/depth-chart")
 def depth_chart_page():
     conn = get_db()
+    config = get_team_config()
     players = conn.execute(
         "SELECT id, first_name, last_name, position, jersey_number, height_inches FROM players WHERE status = 'active' ORDER BY last_name"
     ).fetchall()
+    players_list = []
+    for p in players:
+        pd = dict(p)
+        sa = conn.execute(
+            "SELECT ppg, rpg, apg FROM season_averages WHERE player_id = ? AND season = ? LIMIT 1",
+            (p["id"], config["season"]),
+        ).fetchone()
+        pd["ppg"] = round(sa["ppg"], 1) if sa and sa["ppg"] else 0
+        pd["rpg"] = round(sa["rpg"], 1) if sa and sa["rpg"] else 0
+        pd["apg"] = round(sa["apg"], 1) if sa and sa["apg"] else 0
+        players_list.append(pd)
+
     lineups = conn.execute("SELECT * FROM lineups ORDER BY created_at DESC").fetchall()
+    lineups_list = []
+    for l in lineups:
+        ld = dict(l)
+        games = conn.execute(
+            "SELECT COUNT(*) as gp, SUM(CASE WHEN result='W' THEN 1 ELSE 0 END) as wins, "
+            "SUM(CASE WHEN result='L' THEN 1 ELSE 0 END) as losses, "
+            "ROUND(AVG(pts_scored - pts_allowed), 1) as avg_diff "
+            "FROM lineup_games WHERE lineup_id = ?", (l["id"],)
+        ).fetchone()
+        ld["gp"] = games["gp"] or 0
+        ld["wins"] = games["wins"] or 0
+        ld["losses"] = games["losses"] or 0
+        ld["avg_diff"] = games["avg_diff"] or 0
+        starters = conn.execute(
+            "SELECT p.first_name, p.last_name, p.position FROM lineup_slots ls "
+            "JOIN players p ON p.id = ls.player_id WHERE ls.lineup_id = ? AND ls.slot_order = 1 "
+            "ORDER BY CASE p.position WHEN 'PG' THEN 1 WHEN 'SG' THEN 2 WHEN 'SF' THEN 3 WHEN 'PF' THEN 4 WHEN 'C' THEN 5 END",
+            (l["id"],)
+        ).fetchall()
+        ld["starters"] = [dict(s) for s in starters]
+        lineups_list.append(ld)
 
     lineup_id = request.args.get("lineup_id")
     slots = []
     active_lineup = None
+    lineup_games = []
     if lineup_id:
         active_lineup = conn.execute("SELECT * FROM lineups WHERE id = ?", (lineup_id,)).fetchone()
         slots = conn.execute("SELECT * FROM lineup_slots WHERE lineup_id = ?", (lineup_id,)).fetchall()
+        lineup_games = conn.execute(
+            "SELECT * FROM lineup_games WHERE lineup_id = ? ORDER BY game_date DESC", (lineup_id,)
+        ).fetchall()
 
     conn.close()
     return render_template("depth_chart.html",
-        players=[dict(p) for p in players],
-        lineups=[dict(l) for l in lineups],
+        players=players_list,
+        lineups=lineups_list,
         slots=[dict(s) for s in slots],
         active_lineup=dict(active_lineup) if active_lineup else None,
+        lineup_games=[dict(g) for g in lineup_games],
+        positions=["PG", "SG", "SF", "PF", "C"],
     )
 
 
@@ -784,6 +824,41 @@ def delete_lineup(lineup_id):
     conn.close()
     flash("Lineup deleted.", "info")
     return redirect(url_for("depth_chart_page"))
+
+
+@app.route("/lineups/<int:lineup_id>/log-game", methods=["POST"])
+def log_lineup_game(lineup_id):
+    conn = get_db()
+    f = request.form
+    game_date = f.get("game_date", "")
+    opponent = f.get("opponent", "").strip()
+    minutes = float(f.get("minutes_played", 0) or 0)
+    pts_scored = int(f.get("pts_scored", 0) or 0)
+    pts_allowed = int(f.get("pts_allowed", 0) or 0)
+    result = f.get("result") or None
+    notes = f.get("notes", "").strip()
+
+    conn.execute(
+        "INSERT INTO lineup_games (lineup_id, game_date, opponent, minutes_played, pts_scored, pts_allowed, result, notes) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        (lineup_id, game_date, opponent, minutes, pts_scored, pts_allowed, result, notes),
+    )
+    conn.commit()
+    conn.close()
+    flash("Lineup game logged.", "success")
+    return redirect(url_for("depth_chart_page", lineup_id=lineup_id))
+
+
+@app.route("/lineup-games/<int:game_id>/delete", methods=["POST"])
+def delete_lineup_game(game_id):
+    conn = get_db()
+    row = conn.execute("SELECT lineup_id FROM lineup_games WHERE id = ?", (game_id,)).fetchone()
+    lineup_id = row["lineup_id"] if row else None
+    conn.execute("DELETE FROM lineup_games WHERE id = ?", (game_id,))
+    conn.commit()
+    conn.close()
+    flash("Lineup game deleted.", "info")
+    return redirect(url_for("depth_chart_page", lineup_id=lineup_id))
 
 
 @app.route("/api/lineup-stats", methods=["POST"])
