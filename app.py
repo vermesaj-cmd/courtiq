@@ -1030,7 +1030,7 @@ def api_lineup_detail(lineup_id):
 # ── Compare ───────────────────────────────────────────────────────
 @app.route("/compare")
 def compare():
-    ids = request.args.getlist("ids")
+    ids = [x for x in request.args.getlist("ids") if x]
     players = []
     for pid in ids:
         data = get_player_full(int(pid))
