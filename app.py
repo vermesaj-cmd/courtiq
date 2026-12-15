@@ -547,8 +547,9 @@ def add_game_log(player_id):
         conn.execute("""
             INSERT INTO game_logs (player_id, game_date, opponent, result, minutes, points,
                                    rebounds, assists, steals, blocks, fg_made, fg_attempted,
-                                   three_made, three_attempted, ft_made, ft_attempted, turnovers, fouls)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                   three_made, three_attempted, ft_made, ft_attempted, turnovers, fouls,
+                                   film_url, notes)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
             player_id, f["game_date"], f["opponent"], f.get("result"),
             int(f.get("minutes", 0) or 0), int(f.get("points", 0) or 0),
@@ -558,6 +559,7 @@ def add_game_log(player_id):
             int(f.get("three_made", 0) or 0), int(f.get("three_attempted", 0) or 0),
             int(f.get("ft_made", 0) or 0), int(f.get("ft_attempted", 0) or 0),
             int(f.get("turnovers", 0) or 0), int(f.get("fouls", 0) or 0),
+            f.get("film_url", "").strip(), f.get("notes", "").strip(),
         ))
         conn.commit()
         calculate_season_averages(player_id, config["season"], conn)
@@ -583,7 +585,8 @@ def edit_game_log(player_id, log_id):
         conn.execute("""
             UPDATE game_logs SET game_date=?, opponent=?, result=?, minutes=?, points=?,
             rebounds=?, assists=?, steals=?, blocks=?, fg_made=?, fg_attempted=?,
-            three_made=?, three_attempted=?, ft_made=?, ft_attempted=?, turnovers=?, fouls=?
+            three_made=?, three_attempted=?, ft_made=?, ft_attempted=?, turnovers=?, fouls=?,
+            film_url=?, notes=?
             WHERE id=?
         """, (
             f["game_date"], f["opponent"], f.get("result"),
@@ -594,6 +597,7 @@ def edit_game_log(player_id, log_id):
             int(f.get("three_made", 0) or 0), int(f.get("three_attempted", 0) or 0),
             int(f.get("ft_made", 0) or 0), int(f.get("ft_attempted", 0) or 0),
             int(f.get("turnovers", 0) or 0), int(f.get("fouls", 0) or 0),
+            f.get("film_url", "").strip(), f.get("notes", "").strip(),
             log_id,
         ))
         conn.commit()

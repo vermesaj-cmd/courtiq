@@ -351,6 +351,7 @@
                                 <td style="white-space:nowrap;">{{ g.fg_made }}/{{ g.fg_attempted }}</td>
                                 <td style="white-space:nowrap;">{{ g.three_made }}/{{ g.three_attempted }}</td>
                                 <td style="white-space:nowrap;">
+                                    {% if g.film_url %}<a href="{{ g.film_url }}" target="_blank" class="btn btn-sm btn-outline-info" style="padding:0 3px;font-size:0.6rem;" title="Watch film"><i class="bi bi-camera-video"></i></a>{% endif %}
                                     <a href="/players/{{ p.id }}/game-log/{{ g.id }}/edit" class="btn btn-sm btn-outline-secondary" style="padding:0 3px;font-size:0.6rem;"><i class="bi bi-pencil"></i></a>
                                     <form method="post" action="/game-logs/{{ g.id }}/delete" class="d-inline delete-form">
                                         <button type="submit" class="btn btn-sm btn-outline-danger" style="padding:0 3px;font-size:0.6rem;"><i class="bi bi-x"></i></button>

@@ -190,6 +190,8 @@ SQLITE_SCHEMA = [
         ft_attempted INTEGER DEFAULT 0,
         turnovers INTEGER DEFAULT 0,
         fouls INTEGER DEFAULT 0,
+        film_url TEXT DEFAULT '',
+        notes TEXT DEFAULT '',
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE CASCADE
     )""",
@@ -401,6 +403,8 @@ PG_SCHEMA = [
         ft_attempted INTEGER DEFAULT 0,
         turnovers INTEGER DEFAULT 0,
         fouls INTEGER DEFAULT 0,
+        film_url TEXT DEFAULT '',
+        notes TEXT DEFAULT '',
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )""",
 
@@ -531,6 +535,12 @@ PG_SCHEMA = [
 ]
 
 
+MIGRATIONS = [
+    "ALTER TABLE game_logs ADD COLUMN film_url TEXT DEFAULT ''",
+    "ALTER TABLE game_logs ADD COLUMN notes TEXT DEFAULT ''",
+]
+
+
 def init_db():
     conn = get_db()
     schema = PG_SCHEMA if DATABASE_URL else SQLITE_SCHEMA
@@ -539,11 +549,23 @@ def init_db():
         for stmt in schema:
             cur.execute(stmt)
         conn._conn.commit()
+        for m in MIGRATIONS:
+            try:
+                cur.execute(m)
+                conn._conn.commit()
+            except Exception:
+                conn._conn.rollback()
     else:
         c = conn.cursor()
         for stmt in schema:
             c.execute(stmt)
         conn.commit()
+        for m in MIGRATIONS:
+            try:
+                c.execute(m)
+                conn.commit()
+            except Exception:
+                conn.rollback()
     conn.close()
 
 

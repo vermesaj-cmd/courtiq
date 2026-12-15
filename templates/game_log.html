@@ -99,6 +99,22 @@
         </div>
     </div>
 
+    <div class="card mb-4">
+        <div class="card-header">Film & Notes</div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label"><i class="bi bi-camera-video"></i> Film Link</label>
+                    <input type="url" class="form-control" name="film_url" value="{{ log.film_url if log and log.film_url else '' }}" placeholder="Hudl, YouTube, or other video URL">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label"><i class="bi bi-chat-left-text"></i> Game Notes</label>
+                    <textarea class="form-control" name="notes" rows="2" placeholder="Key observations, adjustments, momentum shifts...">{{ log.notes if log and log.notes else '' }}</textarea>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div class="d-flex gap-2">
         <button type="submit" class="btn btn-warning"><i class="bi bi-check-lg"></i> {{ 'Update' if log else 'Save' }} Game Log</button>
         <a href="/players/{{ player.id }}" class="btn btn-outline-secondary">Cancel</a>
