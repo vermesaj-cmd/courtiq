@@ -14,7 +14,8 @@
     .pd-stat { text-align: center; min-width: 48px; }
     .pd-stat-val { font-size: 1.15rem; font-weight: 800; color: #fff; line-height: 1; }
     .pd-stat-lbl { font-size: 0.58rem; text-transform: uppercase; letter-spacing: 1px; color: var(--cq-muted); font-weight: 600; }
-    .pd-card { background: var(--cq-card); border: 1px solid var(--cq-border); border-radius: 12px; overflow: hidden; height: 100%; }
+    .pd-card { background: var(--cq-card); border: 1px solid var(--cq-border); border-radius: 12px; overflow: hidden; }
+    @media (min-width: 992px) { .pd-card-stretch { height: 100%; } }
     .pd-card-head { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: var(--cq-muted); padding: 0.6rem 0.8rem; border-bottom: 1px solid var(--cq-border); display: flex; justify-content: space-between; align-items: center; }
     .pd-card-body { padding: 0.7rem 0.8rem; }
     .pd-card-body.p-0 { padding: 0; }
@@ -81,7 +82,7 @@
 <div class="row g-3 mb-3">
     {% if adv and adv.per is not none %}
     <div class="{% if data.game_logs|length >= 2 %}col-md-5{% else %}col-12{% endif %}">
-        <div class="pd-card" style="height:100%;">
+        <div class="pd-card pd-card-stretch">
             <div class="pd-card-head"><i class="bi bi-graph-up-arrow"></i> Advanced Metrics</div>
             <div class="pd-card-body">
                 <div class="d-flex justify-content-around text-center">
@@ -96,7 +97,7 @@
     {% endif %}
     {% if data.game_logs|length >= 2 %}
     <div class="{% if adv and adv.per is not none %}col-md-7{% else %}col-12{% endif %}">
-        <div class="pd-card" style="height:100%;">
+        <div class="pd-card pd-card-stretch">
             <div class="pd-card-head">
                 <span><i class="bi bi-graph-up"></i> Trends</span>
                 <select class="form-select form-select-sm" style="width:auto;font-size:0.68rem;padding:0.15rem 1.5rem 0.15rem 0.4rem;" id="trend-stat" onchange="updateTrendChart()">
@@ -117,9 +118,9 @@
 {% endif %}
 
 <!-- Main Grid: 3 columns on LG -->
-<div class="row g-3">
+<div class="row g-3 g-lg-3">
     <!-- Column 1: Shot Chart + Conditioning + Goals -->
-    <div class="col-lg-4 col-md-6">
+    <div class="col-lg-4 col-md-6 mb-2 mb-lg-0">
         <!-- Shot Chart -->
         <div class="pd-card mb-3">
             <div class="pd-card-head">
@@ -264,7 +265,7 @@
     </div>
 
     <!-- Column 2: Evaluations -->
-    <div class="col-lg-4 col-md-6">
+    <div class="col-lg-4 col-md-6 mb-2 mb-lg-0">
         <div class="pd-card mb-3">
             <div class="pd-card-head">
                 <span><i class="bi bi-clipboard-check"></i> Evaluations ({{ eval_data.num_evaluations }})</span>
@@ -326,7 +327,7 @@
     </div>
 
     <!-- Column 3: Game Logs -->
-    <div class="col-lg-4">
+    <div class="col-lg-4 mb-2 mb-lg-0">
         <div class="pd-card mb-3">
             <div class="pd-card-head">
                 <span><i class="bi bi-journal-text"></i> Game Logs ({{ data.game_logs|length }})</span>
