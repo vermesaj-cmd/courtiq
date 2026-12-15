@@ -3,126 +3,100 @@
 {% set sa = data.season_averages[0] if data.season_averages else {} %}
 {% set eval_data = data.eval_data %}
 {% set avgs = eval_data.averages if eval_data.evaluated else None %}
+{% set adv = data.advanced_metrics %}
 
 {% block title %}{{ p.first_name }} {{ p.last_name }} — CourtIQ{% endblock %}
 
 {% block content %}
-<!-- Header -->
-<div class="d-flex justify-content-between align-items-start mb-4">
-    <div>
-        <h2 class="fw-bold mb-1">
-            <span class="pos-badge pos-{{ p.position }} me-2" style="font-size:1rem;width:40px;height:40px;line-height:40px;">{{ p.position }}</span>
-            {% if p.jersey_number %}#{{ p.jersey_number }} {% endif %}{{ p.first_name }} {{ p.last_name }}
-        </h2>
-        <span class="text-muted">
-            {{ height_to_display(p.height_inches) }}
-            {% if p.weight %} &middot; {{ p.weight }} lbs{% endif %}
-            {% if p.wingspan_inches %} &middot; {{ height_to_display(p.wingspan_inches) }} WS{% endif %}
-            &middot; Class of {{ p.grad_year }}
-            {% if p.gpa %} &middot; {{ p.gpa }} GPA{% endif %}
-            &middot; <span class="status-{{ p.status }}">{{ p.status|capitalize }}</span>
-        </span>
+<style>
+    .pd-header { margin-bottom: 1rem; }
+    .pd-stats { display: flex; gap: 1.5rem; flex-wrap: wrap; margin-top: 0.5rem; }
+    .pd-stat { text-align: center; min-width: 48px; }
+    .pd-stat-val { font-size: 1.15rem; font-weight: 800; color: #fff; line-height: 1; }
+    .pd-stat-lbl { font-size: 0.58rem; text-transform: uppercase; letter-spacing: 1px; color: var(--cq-muted); font-weight: 600; }
+    .pd-card { background: var(--cq-card); border: 1px solid var(--cq-border); border-radius: 12px; overflow: hidden; height: 100%; }
+    .pd-card-head { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: var(--cq-muted); padding: 0.6rem 0.8rem; border-bottom: 1px solid var(--cq-border); display: flex; justify-content: space-between; align-items: center; }
+    .pd-card-body { padding: 0.7rem 0.8rem; }
+    .pd-card-body.p-0 { padding: 0; }
+    .pd-compact-table { font-size: 0.78rem; margin: 0; }
+    .pd-compact-table thead th { font-size: 0.6rem; padding: 0.35rem 0.4rem; }
+    .pd-compact-table td { padding: 0.3rem 0.4rem; }
+    .eval-chip { display: inline-block; padding: 1px 5px; border-radius: 4px; font-size: 0.62rem; font-weight: 700; margin: 1px; }
+    .eval-hi { background: rgba(91,123,245,0.15); color: #8ba3f9; }
+    .eval-md { background: rgba(107,113,136,0.15); color: #8890a0; }
+    .eval-lo { background: rgba(232,112,112,0.15); color: #e88888; }
+    .eval-entry { background: var(--cq-surface); border-radius: 8px; padding: 0.4rem 0.6rem; margin-bottom: 0.4rem; }
+    .rating-row { display: flex; gap: 0.3rem; flex-wrap: wrap; align-items: center; }
+    .rating-col { text-align: center; flex: 1; min-width: 36px; }
+    .rating-col-lbl { font-size: 0.55rem; color: var(--cq-muted); font-weight: 600; }
+    .rating-col-val { font-size: 0.85rem; font-weight: 800; }
+    .rating-bar { height: 3px; border-radius: 2px; margin-top: 2px; }
+</style>
+
+<!-- Header: name + inline stats -->
+<div class="pd-header">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div>
+            <h4 class="fw-bold mb-0" style="font-size:1.3rem;">
+                <span class="pos-badge pos-{{ p.position }} me-1" style="font-size:0.7rem;width:28px;height:28px;line-height:28px;">{{ p.position }}</span>
+                {% if p.jersey_number %}#{{ p.jersey_number }} {% endif %}{{ p.first_name }} {{ p.last_name }}
+            </h4>
+            <small class="text-muted" style="font-size:0.75rem;">
+                {{ height_to_display(p.height_inches) }}
+                {% if p.weight %} · {{ p.weight }} lbs{% endif %}
+                {% if p.wingspan_inches %} · {{ height_to_display(p.wingspan_inches) }} WS{% endif %}
+                · {{ p.grad_year }}
+                {% if p.gpa %} · {{ p.gpa }} GPA{% endif %}
+                · <span class="status-{{ p.status }}">{{ p.status|capitalize }}</span>
+            </small>
+        </div>
+        <div class="d-flex gap-1">
+            <a href="/players/{{ p.id }}/evaluate" class="btn btn-warning btn-sm" style="font-size:0.75rem;padding:0.3rem 0.6rem;"><i class="bi bi-clipboard-check"></i> Evaluate</a>
+            <a href="/players/{{ p.id }}/game-log" class="btn btn-outline-warning btn-sm" style="font-size:0.75rem;padding:0.3rem 0.6rem;"><i class="bi bi-journal-plus"></i> Game Log</a>
+            <a href="/players/{{ p.id }}/edit" class="btn btn-outline-secondary btn-sm" style="font-size:0.75rem;padding:0.3rem 0.6rem;"><i class="bi bi-pencil"></i></a>
+            <form method="post" action="/players/{{ p.id }}/delete" class="delete-form d-inline">
+                <button type="submit" class="btn btn-outline-danger btn-sm" style="font-size:0.75rem;padding:0.3rem 0.5rem;"><i class="bi bi-trash"></i></button>
+            </form>
+        </div>
     </div>
-    <div class="d-flex gap-2">
-        <a href="/players/{{ p.id }}/evaluate" class="btn btn-warning btn-sm"><i class="bi bi-clipboard-check"></i> Evaluate</a>
-        <a href="/players/{{ p.id }}/game-log" class="btn btn-outline-warning btn-sm"><i class="bi bi-journal-plus"></i> Game Log</a>
-        <a href="/players/{{ p.id }}/edit" class="btn btn-outline-secondary btn-sm"><i class="bi bi-pencil"></i> Edit</a>
-        <form method="post" action="/players/{{ p.id }}/delete" class="delete-form d-inline">
-            <button type="submit" class="btn btn-outline-danger btn-sm"><i class="bi bi-trash"></i></button>
-        </form>
+
+    {% if sa %}
+    <div class="pd-stats">
+        <div class="pd-stat"><div class="pd-stat-val">{{ sa.games_played or 0 }}</div><div class="pd-stat-lbl">GP</div></div>
+        <div class="pd-stat"><div class="pd-stat-val">{{ sa.mpg or 0 }}</div><div class="pd-stat-lbl">MPG</div></div>
+        <div class="pd-stat"><div class="pd-stat-val">{{ sa.ppg or 0 }}</div><div class="pd-stat-lbl">PPG</div></div>
+        <div class="pd-stat"><div class="pd-stat-val">{{ sa.rpg or 0 }}</div><div class="pd-stat-lbl">RPG</div></div>
+        <div class="pd-stat"><div class="pd-stat-val">{{ sa.apg or 0 }}</div><div class="pd-stat-lbl">APG</div></div>
+        <div class="pd-stat"><div class="pd-stat-val">{{ sa.spg or 0 }}</div><div class="pd-stat-lbl">SPG</div></div>
+        <div class="pd-stat"><div class="pd-stat-val">{{ sa.bpg or 0 }}</div><div class="pd-stat-lbl">BPG</div></div>
+        <div class="pd-stat"><div class="pd-stat-val">{{ sa.fg_pct or 0 }}%</div><div class="pd-stat-lbl">FG%</div></div>
+        <div class="pd-stat"><div class="pd-stat-val">{{ sa.three_pct or 0 }}%</div><div class="pd-stat-lbl">3P%</div></div>
+        <div class="pd-stat"><div class="pd-stat-val">{{ sa.ft_pct or 0 }}%</div><div class="pd-stat-lbl">FT%</div></div>
+        {% if adv and adv.per is not none %}
+        <div style="border-left:1px solid var(--cq-border);height:30px;align-self:center;"></div>
+        <div class="pd-stat"><div class="pd-stat-val">{{ adv.per }}</div><div class="pd-stat-lbl">PER</div></div>
+        <div class="pd-stat"><div class="pd-stat-val">{{ adv.ts_pct }}%</div><div class="pd-stat-lbl">TS%</div></div>
+        <div class="pd-stat"><div class="pd-stat-val">{{ adv.usg_pct }}%</div><div class="pd-stat-lbl">USG%</div></div>
+        <div class="pd-stat"><div class="pd-stat-val">{{ adv.ortg }}</div><div class="pd-stat-lbl">ORTG</div></div>
+        {% endif %}
     </div>
+    {% endif %}
 </div>
 
-<div class="row g-4">
-    <!-- Left Column -->
-    <div class="col-lg-5">
-        <!-- Season Averages -->
-        <div class="card mb-3">
-            <div class="card-header d-flex justify-content-between">
-                <span><i class="bi bi-bar-chart"></i> Season Averages</span>
-                {% if sa %}
-                <small class="text-muted">{% if sa.get('is_manual') %}Manual{% else %}From Game Logs{% endif %}</small>
-                {% endif %}
-            </div>
-            <div class="card-body">
-                {% if sa %}
-                <div class="row text-center">
-                    <div class="col"><div class="stat-value" style="font-size:1.2rem;">{{ sa.games_played or 0 }}</div><div class="stat-label">GP</div></div>
-                    <div class="col"><div class="stat-value" style="font-size:1.2rem;">{{ sa.mpg or 0 }}</div><div class="stat-label">MPG</div></div>
-                    <div class="col"><div class="stat-value" style="font-size:1.2rem;">{{ sa.ppg or 0 }}</div><div class="stat-label">PPG</div></div>
-                    <div class="col"><div class="stat-value" style="font-size:1.2rem;">{{ sa.rpg or 0 }}</div><div class="stat-label">RPG</div></div>
-                    <div class="col"><div class="stat-value" style="font-size:1.2rem;">{{ sa.apg or 0 }}</div><div class="stat-label">APG</div></div>
-                </div>
-                <div class="row text-center mt-2">
-                    <div class="col"><div class="stat-value" style="font-size:1.2rem;">{{ sa.spg or 0 }}</div><div class="stat-label">SPG</div></div>
-                    <div class="col"><div class="stat-value" style="font-size:1.2rem;">{{ sa.bpg or 0 }}</div><div class="stat-label">BPG</div></div>
-                    <div class="col"><div class="stat-value" style="font-size:1.2rem;">{{ sa.fg_pct or 0 }}%</div><div class="stat-label">FG%</div></div>
-                    <div class="col"><div class="stat-value" style="font-size:1.2rem;">{{ sa.three_pct or 0 }}%</div><div class="stat-label">3P%</div></div>
-                    <div class="col"><div class="stat-value" style="font-size:1.2rem;">{{ sa.ft_pct or 0 }}%</div><div class="stat-label">FT%</div></div>
-                </div>
-                {% else %}
-                <p class="text-muted text-center mb-0">No stats yet.</p>
-                {% endif %}
-            </div>
-        </div>
-
-        <!-- Advanced Metrics -->
-        {% set adv = data.advanced_metrics %}
-        {% if adv and adv.per is not none %}
-        <div class="card mb-3">
-            <div class="card-header"><i class="bi bi-graph-up-arrow"></i> Advanced Metrics</div>
-            <div class="card-body">
-                <div class="row text-center">
-                    <div class="col">
-                        <div class="stat-value" style="font-size:1.2rem;">{{ adv.per }}</div>
-                        <div class="stat-label">PER</div>
-                    </div>
-                    <div class="col">
-                        <div class="stat-value" style="font-size:1.2rem;">{{ adv.ts_pct }}%</div>
-                        <div class="stat-label">TS%</div>
-                    </div>
-                    <div class="col">
-                        <div class="stat-value" style="font-size:1.2rem;">{{ adv.usg_pct }}%</div>
-                        <div class="stat-label">USG%</div>
-                    </div>
-                    <div class="col">
-                        <div class="stat-value" style="font-size:1.2rem;">{{ adv.ortg }}</div>
-                        <div class="stat-label">ORTG</div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        {% endif %}
-
-        <!-- Stat Trends -->
-        {% if data.game_logs|length >= 2 %}
-        <div class="card mb-3">
-            <div class="card-header d-flex justify-content-between align-items-center">
-                <span><i class="bi bi-graph-up"></i> Stat Trends</span>
-                <select class="form-select form-select-sm" style="width:auto;" id="trend-stat" onchange="updateTrendChart()">
-                    <option value="ppg">Points</option>
-                    <option value="rpg">Rebounds</option>
-                    <option value="apg">Assists</option>
-                    <option value="fg_pct">FG%</option>
-                    <option value="three_pct">3PT%</option>
-                </select>
-            </div>
-            <div class="card-body" style="height:220px;">
-                <canvas id="trend-chart"></canvas>
-            </div>
-        </div>
-        {% endif %}
-
+<!-- Main Grid: 3 columns on XL, 2 on LG -->
+<div class="row g-3">
+    <!-- Column 1: Shot Chart + Conditioning + Goals -->
+    <div class="col-lg-4 col-md-6">
         <!-- Shot Chart -->
-        <div class="card mb-3">
-            <div class="card-header d-flex justify-content-between">
+        <div class="pd-card mb-3">
+            <div class="pd-card-head">
                 <span><i class="bi bi-grid-3x3"></i> Shot Chart</span>
-                <a href="/players/{{ p.id }}/shot-chart" class="btn btn-sm btn-outline-warning">Edit</a>
+                <a href="/players/{{ p.id }}/shot-chart" class="btn btn-sm btn-outline-warning" style="font-size:0.65rem;padding:0.15rem 0.4rem;">Edit</a>
             </div>
-            <div class="card-body text-center" style="background: #0d1117; border-radius: 0 0 10px 10px;">
+            <div class="pd-card-body text-center" style="background:#0c0e14;padding:0.5rem;">
                 {% set has_shot_data = data.shot_chart|selectattr('fg_attempted', 'gt', 0)|list|length > 0 %}
                 {% if data.shot_chart %}
-                <svg viewBox="0 0 500 470" style="max-width:360px; width:100%; margin:0 auto; display:block;">
+                <svg viewBox="0 0 500 470" style="max-width:280px; width:100%; margin:0 auto; display:block;">
                     <defs>
                         <radialGradient id="pdGlow" cx="50%" cy="90%" r="60%">
                             <stop offset="0%" stop-color="#1c2030"/><stop offset="100%" stop-color="#0c0e14"/>
@@ -137,10 +111,7 @@
                             <stop offset="0%" stop-color="rgba(239,83,80,0.7)"/><stop offset="100%" stop-color="rgba(198,40,40,0.4)"/>
                         </radialGradient>
                     </defs>
-
                     <rect x="0" y="0" width="500" height="470" fill="url(#pdGlow)" rx="4"/>
-
-                    <!-- Zones -->
                     {% for z in data.shot_chart %}
                     {% if z.fg_attempted > 0 %}
                         {% set pct = z.fg_made / z.fg_attempted * 100 %}
@@ -161,8 +132,6 @@
                     {% elif z.zone_id == 1 %}<circle cx="250" cy="418" r="38" fill="{{ grad }}" stroke="#30363d" stroke-width="1"/>
                     {% endif %}
                     {% endfor %}
-
-                    <!-- Court lines -->
                     <rect x="0" y="0" width="500" height="470" fill="none" stroke="#30363d" stroke-width="2.5" rx="4"/>
                     <path d="M 30,470 L 30,310 Q 30,145 250,125 Q 470,145 470,310 L 470,470" fill="none" stroke="rgba(255,255,255,0.25)" stroke-width="2"/>
                     <rect x="170" y="280" width="160" height="190" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="1.5"/>
@@ -173,8 +142,6 @@
                     <line x1="250" y1="433" x2="250" y2="447" stroke="rgba(255,255,255,0.15)" stroke-width="1"/>
                     <line x1="256" y1="432" x2="259" y2="445" stroke="rgba(255,255,255,0.15)" stroke-width="1"/>
                     <path d="M 234,440 Q 234,400 250,395 Q 266,400 266,440" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>
-
-                    <!-- FG% labels -->
                     {% for z in data.shot_chart %}
                     {% if z.fg_attempted > 0 %}
                         {% set pct = (z.fg_made / z.fg_attempted * 100)|round(0)|int %}
@@ -192,142 +159,125 @@
                     <text class="zone-detail" x="{{ coords[z.zone_id][0] }}" y="{{ det_y[z.zone_id] }}">{% if detail %}{{ detail }}{% endif %}</text>
                     {% endfor %}
                 </svg>
-                <!-- Legend -->
-                <div class="mt-2">
-                    <div class="d-flex justify-content-center gap-3 flex-wrap" style="font-size:0.72rem;">
-                        <span><span class="legend-swatch" style="background: linear-gradient(135deg, rgba(76,175,80,0.75), rgba(56,142,60,0.5));"></span> &ge;45%</span>
-                        <span><span class="legend-swatch" style="background: linear-gradient(135deg, rgba(255,193,7,0.7), rgba(245,127,23,0.45));"></span> 30–45%</span>
-                        <span><span class="legend-swatch" style="background: linear-gradient(135deg, rgba(239,83,80,0.7), rgba(198,40,40,0.45));"></span> &lt;30%</span>
-                        <span><span class="legend-swatch" style="background:#161b22; border:1px solid #30363d;"></span> No Data</span>
-                    </div>
+                <div class="d-flex justify-content-center gap-2 mt-1" style="font-size:0.62rem;">
+                    <span><span class="legend-swatch" style="width:10px;height:10px;background: linear-gradient(135deg, rgba(76,175,80,0.75), rgba(56,142,60,0.5));"></span> ≥45%</span>
+                    <span><span class="legend-swatch" style="width:10px;height:10px;background: linear-gradient(135deg, rgba(255,193,7,0.7), rgba(245,127,23,0.45));"></span> 30–45%</span>
+                    <span><span class="legend-swatch" style="width:10px;height:10px;background: linear-gradient(135deg, rgba(239,83,80,0.7), rgba(198,40,40,0.45));"></span> <30%</span>
                 </div>
                 {% else %}
-                <div class="py-4">
-                    <i class="bi bi-crosshair text-muted" style="font-size:2rem;"></i>
-                    <p class="text-muted mb-0 mt-2">No shot chart data. <a href="/players/{{ p.id }}/shot-chart" class="text-warning">Add data</a>.</p>
+                <div class="py-3">
+                    <i class="bi bi-crosshair text-muted"></i>
+                    <p class="text-muted mb-0 mt-1" style="font-size:0.8rem;">No shot data. <a href="/players/{{ p.id }}/shot-chart" class="text-warning">Add</a>.</p>
                 </div>
                 {% endif %}
             </div>
         </div>
 
         <!-- Conditioning -->
-        <div class="card mb-3">
-            <div class="card-header d-flex justify-content-between">
+        <div class="pd-card mb-3">
+            <div class="pd-card-head">
                 <span><i class="bi bi-heart-pulse"></i> Conditioning</span>
-                <a href="/players/{{ p.id }}/conditioning" class="btn btn-sm btn-outline-warning">Add</a>
+                <a href="/players/{{ p.id }}/conditioning" class="btn btn-sm btn-outline-warning" style="font-size:0.65rem;padding:0.15rem 0.4rem;">Add</a>
             </div>
-            <div class="card-body p-0">
+            <div class="pd-card-body p-0">
                 {% if data.conditioning %}
-                <div class="table-responsive">
-                    <table class="table table-sm mb-0">
-                        <thead><tr><th>Date</th><th>Mile</th><th>Shuttle</th><th>Vert</th><th>Weight</th></tr></thead>
-                        <tbody>
-                            {% for c in data.conditioning[:5] %}
-                            <tr>
-                                <td>{{ c.log_date }}</td>
-                                <td>{{ c.mile_time_sec or '—' }}{% if c.mile_time_sec %}s{% endif %}</td>
-                                <td>{{ c.shuttle_sec or '—' }}{% if c.shuttle_sec %}s{% endif %}</td>
-                                <td>{{ c.vertical_inches or '—' }}{% if c.vertical_inches %}"{% endif %}</td>
-                                <td>{{ c.body_weight or '—' }}{% if c.body_weight %} lbs{% endif %}</td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
+                <table class="table pd-compact-table table-sm mb-0">
+                    <thead><tr><th>Date</th><th>Mile</th><th>Shuttle</th><th>Vert</th><th>Wt</th></tr></thead>
+                    <tbody>
+                        {% for c in data.conditioning[:3] %}
+                        <tr>
+                            <td>{{ c.log_date }}</td>
+                            <td>{{ c.mile_time_sec or '—' }}{% if c.mile_time_sec %}s{% endif %}</td>
+                            <td>{{ c.shuttle_sec or '—' }}{% if c.shuttle_sec %}s{% endif %}</td>
+                            <td>{{ c.vertical_inches or '—' }}{% if c.vertical_inches %}"{% endif %}</td>
+                            <td>{{ c.body_weight or '—' }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
                 {% else %}
-                <div class="p-3 text-muted text-center">No conditioning data. <a href="/players/{{ p.id }}/conditioning">Log a benchmark</a>.</div>
+                <div class="p-2 text-muted text-center" style="font-size:0.78rem;">No data. <a href="/players/{{ p.id }}/conditioning">Log</a>.</div>
                 {% endif %}
             </div>
         </div>
 
         <!-- Goals -->
-        <div class="card mb-3">
-            <div class="card-header d-flex justify-content-between">
-                <span><i class="bi bi-bullseye"></i> Development Goals</span>
-                <a href="/players/{{ p.id }}/goals" class="btn btn-sm btn-outline-warning">Manage</a>
+        <div class="pd-card mb-3">
+            <div class="pd-card-head">
+                <span><i class="bi bi-bullseye"></i> Goals</span>
+                <a href="/players/{{ p.id }}/goals" class="btn btn-sm btn-outline-warning" style="font-size:0.65rem;padding:0.15rem 0.4rem;">Manage</a>
             </div>
-            <div class="card-body">
+            <div class="pd-card-body">
                 {% if data.goals %}
-                {% for g in data.goals[:4] %}
-                <div class="mb-3">
-                    <div class="d-flex justify-content-between align-items-center mb-1">
-                        <span><span class="cat-badge cat-{{ g.category }}">{{ g.category }}</span> {{ g.description }}</span>
-                        {% if g.status == 'achieved' %}<span class="badge bg-success">Done</span>
-                        {% elif g.status == 'behind' %}<span class="badge bg-danger">Behind</span>
-                        {% else %}<span class="badge bg-info">Active</span>{% endif %}
+                {% for g in data.goals[:3] %}
+                <div class="{% if not loop.last %}mb-2{% endif %}">
+                    <div class="d-flex justify-content-between align-items-center" style="font-size:0.78rem;">
+                        <span><span class="cat-badge cat-{{ g.category }}" style="font-size:0.55rem;padding:1px 4px;">{{ g.category }}</span> {{ g.description|truncate(30) }}</span>
+                        {% if g.status == 'achieved' %}<span class="badge bg-success" style="font-size:0.55rem;">Done</span>
+                        {% elif g.status == 'behind' %}<span class="badge bg-danger" style="font-size:0.55rem;">Behind</span>
+                        {% else %}<span class="badge bg-info" style="font-size:0.55rem;">Active</span>{% endif %}
                     </div>
                     {% if g.target_value %}
                     {% set pct = ((g.current_value or 0) / g.target_value * 100)|round(0)|int %}
-                    <div class="progress" style="height:6px;">
-                        <div class="progress-bar" style="width:{{ [pct, 100]|min }}%;"></div>
-                    </div>
-                    <small class="text-muted">{{ g.current_value or 0 }}/{{ g.target_value }} {{ g.unit }}</small>
+                    <div class="progress mt-1" style="height:4px;"><div class="progress-bar" style="width:{{ [pct, 100]|min }}%;"></div></div>
                     {% endif %}
                 </div>
                 {% endfor %}
                 {% else %}
-                <p class="text-muted text-center mb-0">No goals set. <a href="/players/{{ p.id }}/goals">Add goals</a>.</p>
+                <p class="text-muted text-center mb-0" style="font-size:0.78rem;">No goals. <a href="/players/{{ p.id }}/goals">Add</a>.</p>
                 {% endif %}
             </div>
         </div>
     </div>
 
-    <!-- Right Column -->
-    <div class="col-lg-7">
-        <!-- Coach Evaluations -->
-        <div class="card mb-3">
-            <div class="card-header d-flex justify-content-between">
-                <span><i class="bi bi-clipboard-check"></i> Coach Evaluations ({{ eval_data.num_evaluations }})</span>
-                <a href="/players/{{ p.id }}/evaluate" class="btn btn-sm btn-outline-warning">New Eval</a>
+    <!-- Column 2: Evaluations -->
+    <div class="col-lg-4 col-md-6">
+        <div class="pd-card mb-3">
+            <div class="pd-card-head">
+                <span><i class="bi bi-clipboard-check"></i> Evaluations ({{ eval_data.num_evaluations }})</span>
+                <a href="/players/{{ p.id }}/evaluate" class="btn btn-sm btn-outline-warning" style="font-size:0.65rem;padding:0.15rem 0.4rem;">New</a>
             </div>
-            <div class="card-body">
+            <div class="pd-card-body">
                 {% if avgs %}
-                <!-- Averaged Ratings -->
                 {% set categories = [
                     ('Athleticism', [('SPD', avgs.speed), ('VRT', avgs.vertical), ('AGL', avgs.agility), ('STR', avgs.strength), ('END', avgs.endurance)]),
                     ('Skills', [('BH', avgs.ball_handling), ('PAS', avgs.passing), ('SHT', avgs.shooting_form), ('PST', avgs.post_moves), ('OBM', avgs.off_ball_movement), ('TRN', avgs.transition_play)]),
                     ('Intangibles', [('IQ', avgs.basketball_iq), ('MTR', avgs.motor), ('CCH', avgs.coachability), ('LDR', avgs.leadership), ('CLT', avgs.clutch), ('DEF', avgs.defensive_instincts)])
                 ] %}
                 {% for cat_name, fields in categories %}
-                <h6 class="text-muted text-uppercase" style="font-size:0.7rem;letter-spacing:1px;">{{ cat_name }}</h6>
-                <div class="row mb-3">
-                    {% for abbr, val in fields %}
-                    <div class="col">
-                        <div class="text-center">
-                            <div style="font-size:0.65rem;color:#8b949e;">{{ abbr }}</div>
-                            <div class="fw-bold {% if val and val >= 7 %}text-warning{% elif val and val < 4 %}text-danger{% else %}text-info{% endif %}">{{ val or '—' }}</div>
-                            {% if val %}
-                            <div class="score-bar-wrap" style="height:6px;">
-                                <div class="score-bar {% if val >= 7 %}high{% elif val >= 4 %}mid{% else %}low{% endif %}" style="width:{{ val * 10 }}%;"></div>
-                            </div>
-                            {% endif %}
+                <div class="{% if not loop.last %}mb-2{% endif %}">
+                    <div style="font-size:0.58rem;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--cq-muted);margin-bottom:3px;">{{ cat_name }}</div>
+                    <div class="rating-row">
+                        {% for abbr, val in fields %}
+                        <div class="rating-col">
+                            <div class="rating-col-lbl">{{ abbr }}</div>
+                            <div class="rating-col-val {% if val and val >= 7 %}text-warning{% elif val and val < 4 %}text-danger{% else %}text-info{% endif %}">{{ val or '—' }}</div>
+                            {% if val %}<div class="rating-bar {% if val >= 7 %}score-bar high{% elif val >= 4 %}score-bar mid{% else %}score-bar low{% endif %}" style="width:{{ val * 10 }}%;"></div>{% endif %}
                         </div>
+                        {% endfor %}
                     </div>
-                    {% endfor %}
                 </div>
                 {% endfor %}
-
-                <hr class="border-secondary">
+                <hr class="border-secondary my-2">
                 {% endif %}
 
-                <!-- Individual Evaluations -->
-                {% for ev in eval_data.evaluations[:5] %}
-                <div class="mb-3 p-2" style="background:#21262d;border-radius:8px;">
-                    <div class="d-flex justify-content-between align-items-center mb-1">
-                        <strong>{{ ev.coach_name }}</strong>
+                {% for ev in eval_data.evaluations[:3] %}
+                <div class="eval-entry">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <strong style="font-size:0.78rem;">{{ ev.coach_name }}</strong>
                         <div>
-                            <small class="text-muted">{{ ev.eval_date }}</small>
+                            <small class="text-muted" style="font-size:0.65rem;">{{ ev.eval_date }}</small>
                             <form method="post" action="/evaluations/{{ ev.id }}/delete" class="d-inline delete-form ms-1">
-                                <button type="submit" class="btn btn-sm btn-outline-danger" style="padding:0 4px;font-size:0.7rem;"><i class="bi bi-x"></i></button>
+                                <button type="submit" class="btn btn-sm btn-outline-danger" style="padding:0 3px;font-size:0.6rem;line-height:1;"><i class="bi bi-x"></i></button>
                             </form>
                         </div>
                     </div>
-                    {% if ev.notes %}<small class="text-muted">{{ ev.notes }}</small>{% endif %}
-                    <div class="d-flex flex-wrap gap-1 mt-1" style="font-size:0.7rem;">
+                    {% if ev.notes %}<small class="text-muted" style="font-size:0.68rem;">{{ ev.notes|truncate(60) }}</small>{% endif %}
+                    <div class="d-flex flex-wrap gap-0 mt-1">
                         {% set fields = [('SPD', ev.speed), ('VRT', ev.vertical), ('AGL', ev.agility), ('STR', ev.strength), ('END', ev.endurance), ('BH', ev.ball_handling), ('PAS', ev.passing), ('SHT', ev.shooting_form), ('PST', ev.post_moves), ('OBM', ev.off_ball_movement), ('TRN', ev.transition_play), ('IQ', ev.basketball_iq), ('MTR', ev.motor), ('CCH', ev.coachability), ('LDR', ev.leadership), ('CLT', ev.clutch), ('DEF', ev.defensive_instincts)] %}
                         {% for abbr, val in fields %}
                         {% if val %}
-                        <span class="badge {% if val >= 7 %}text-bg-warning{% elif val >= 4 %}text-bg-secondary{% else %}text-bg-danger{% endif %}">{{ abbr }} {{ val }}</span>
+                        <span class="eval-chip {% if val >= 7 %}eval-hi{% elif val >= 4 %}eval-md{% else %}eval-lo{% endif %}">{{ abbr }}{{ val }}</span>
                         {% endif %}
                         {% endfor %}
                     </div>
@@ -335,42 +285,59 @@
                 {% endfor %}
 
                 {% if not eval_data.evaluations %}
-                <p class="text-muted text-center mb-0">No evaluations yet. <a href="/players/{{ p.id }}/evaluate">Submit one</a>.</p>
+                <p class="text-muted text-center mb-0" style="font-size:0.78rem;">No evaluations. <a href="/players/{{ p.id }}/evaluate">Submit one</a>.</p>
                 {% endif %}
             </div>
         </div>
 
-        <!-- Game Logs -->
-        <div class="card mb-3">
-            <div class="card-header d-flex justify-content-between">
-                <span><i class="bi bi-journal-text"></i> Game Logs ({{ data.game_logs|length }})</span>
-                <a href="/players/{{ p.id }}/game-log" class="btn btn-sm btn-outline-warning">Add</a>
+        <!-- Stat Trends -->
+        {% if data.game_logs|length >= 2 %}
+        <div class="pd-card mb-3">
+            <div class="pd-card-head">
+                <span><i class="bi bi-graph-up"></i> Trends</span>
+                <select class="form-select form-select-sm" style="width:auto;font-size:0.68rem;padding:0.15rem 1.5rem 0.15rem 0.4rem;" id="trend-stat" onchange="updateTrendChart()">
+                    <option value="ppg">PTS</option>
+                    <option value="rpg">REB</option>
+                    <option value="apg">AST</option>
+                    <option value="fg_pct">FG%</option>
+                    <option value="three_pct">3PT%</option>
+                </select>
             </div>
-            <div class="card-body p-0">
+            <div class="pd-card-body" style="height:160px;padding:0.4rem;">
+                <canvas id="trend-chart"></canvas>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Column 3: Game Logs -->
+    <div class="col-lg-4">
+        <div class="pd-card mb-3">
+            <div class="pd-card-head">
+                <span><i class="bi bi-journal-text"></i> Game Logs ({{ data.game_logs|length }})</span>
+                <a href="/players/{{ p.id }}/game-log" class="btn btn-sm btn-outline-warning" style="font-size:0.65rem;padding:0.15rem 0.4rem;">Add</a>
+            </div>
+            <div class="pd-card-body p-0">
                 {% if data.game_logs %}
                 <div class="table-responsive">
-                    <table class="table table-sm table-hover mb-0">
-                        <thead><tr><th>Date</th><th>Opp</th><th>W/L</th><th>MIN</th><th>PTS</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th><th>FG</th><th>3PT</th><th>FT</th><th>TO</th><th></th></tr></thead>
+                    <table class="table pd-compact-table table-sm table-hover mb-0">
+                        <thead><tr><th>Date</th><th>Opp</th><th></th><th>MIN</th><th>PTS</th><th>REB</th><th>AST</th><th>FG</th><th>3PT</th><th></th></tr></thead>
                         <tbody>
-                            {% for g in data.game_logs[:20] %}
+                            {% for g in data.game_logs[:10] %}
                             <tr>
-                                <td>{{ g.game_date }}</td>
+                                <td style="white-space:nowrap;">{{ g.game_date }}</td>
                                 <td>{{ g.opponent }}</td>
-                                <td>{% if g.result %}<span class="badge {% if g.result == 'W' %}bg-success{% else %}bg-danger{% endif %}">{{ g.result }}</span>{% else %}—{% endif %}</td>
+                                <td>{% if g.result %}<span class="badge {% if g.result == 'W' %}bg-success{% else %}bg-danger{% endif %}" style="font-size:0.55rem;">{{ g.result }}</span>{% endif %}</td>
                                 <td>{{ g.minutes }}</td>
                                 <td class="fw-semibold">{{ g.points }}</td>
                                 <td>{{ g.rebounds }}</td>
                                 <td>{{ g.assists }}</td>
-                                <td>{{ g.steals }}</td>
-                                <td>{{ g.blocks }}</td>
-                                <td>{{ g.fg_made }}/{{ g.fg_attempted }}</td>
-                                <td>{{ g.three_made }}/{{ g.three_attempted }}</td>
-                                <td>{{ g.ft_made }}/{{ g.ft_attempted }}</td>
-                                <td>{{ g.turnovers }}</td>
-                                <td>
-                                    <a href="/players/{{ p.id }}/game-log/{{ g.id }}/edit" class="btn btn-sm btn-outline-secondary" style="padding:0 4px;font-size:0.7rem;"><i class="bi bi-pencil"></i></a>
+                                <td style="white-space:nowrap;">{{ g.fg_made }}/{{ g.fg_attempted }}</td>
+                                <td style="white-space:nowrap;">{{ g.three_made }}/{{ g.three_attempted }}</td>
+                                <td style="white-space:nowrap;">
+                                    <a href="/players/{{ p.id }}/game-log/{{ g.id }}/edit" class="btn btn-sm btn-outline-secondary" style="padding:0 3px;font-size:0.6rem;"><i class="bi bi-pencil"></i></a>
                                     <form method="post" action="/game-logs/{{ g.id }}/delete" class="d-inline delete-form">
-                                        <button type="submit" class="btn btn-sm btn-outline-danger" style="padding:0 4px;font-size:0.7rem;"><i class="bi bi-x"></i></button>
+                                        <button type="submit" class="btn btn-sm btn-outline-danger" style="padding:0 3px;font-size:0.6rem;"><i class="bi bi-x"></i></button>
                                     </form>
                                 </td>
                             </tr>
@@ -379,7 +346,7 @@
                     </table>
                 </div>
                 {% else %}
-                <div class="p-3 text-muted text-center">No game logs. <a href="/players/{{ p.id }}/game-log">Add one</a>.</div>
+                <div class="p-2 text-muted text-center" style="font-size:0.78rem;">No game logs. <a href="/players/{{ p.id }}/game-log">Add one</a>.</div>
                 {% endif %}
             </div>
         </div>
@@ -408,10 +375,8 @@ function updateTrendChart() {
         const parts = l.split(' vs ');
         return parts.length > 1 ? 'vs ' + parts[1] : l;
     });
-
     const colors = {ppg:'#5b7bf5', rpg:'#4fc3f7', apg:'#66bb6a', fg_pct:'#ab47bc', three_pct:'#ef5350'};
     const statLabels = {ppg:'Points', rpg:'Rebounds', apg:'Assists', fg_pct:'FG%', three_pct:'3PT%'};
-
     if (trendChart) trendChart.destroy();
     trendChart = new Chart(document.getElementById('trend-chart'), {
         type: 'line',
@@ -424,8 +389,8 @@ function updateTrendChart() {
                 backgroundColor: colors[stat] + '33',
                 fill: true,
                 tension: 0.3,
-                pointRadius: 4,
-                pointHoverRadius: 6,
+                pointRadius: 3,
+                pointHoverRadius: 5,
             }]
         },
         options: {
@@ -433,8 +398,8 @@ function updateTrendChart() {
             maintainAspectRatio: false,
             plugins: {legend: {display: false}},
             scales: {
-                x: {ticks: {maxRotation: 45, font: {size: 10}}, grid: {color: '#21262d'}},
-                y: {beginAtZero: true, grid: {color: '#21262d'}}
+                x: {ticks: {maxRotation: 45, font: {size: 9}}, grid: {color: '#1c2030'}},
+                y: {beginAtZero: true, grid: {color: '#1c2030'}, ticks: {font: {size: 9}}}
             }
         }
     });
