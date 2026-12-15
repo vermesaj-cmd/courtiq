@@ -72,18 +72,51 @@
         <div class="pd-stat"><div class="pd-stat-val">{{ sa.fg_pct or 0 }}%</div><div class="pd-stat-lbl">FG%</div></div>
         <div class="pd-stat"><div class="pd-stat-val">{{ sa.three_pct or 0 }}%</div><div class="pd-stat-lbl">3P%</div></div>
         <div class="pd-stat"><div class="pd-stat-val">{{ sa.ft_pct or 0 }}%</div><div class="pd-stat-lbl">FT%</div></div>
-        {% if adv and adv.per is not none %}
-        <div style="border-left:1px solid var(--cq-border);height:30px;align-self:center;"></div>
-        <div class="pd-stat"><div class="pd-stat-val">{{ adv.per }}</div><div class="pd-stat-lbl">PER</div></div>
-        <div class="pd-stat"><div class="pd-stat-val">{{ adv.ts_pct }}%</div><div class="pd-stat-lbl">TS%</div></div>
-        <div class="pd-stat"><div class="pd-stat-val">{{ adv.usg_pct }}%</div><div class="pd-stat-lbl">USG%</div></div>
-        <div class="pd-stat"><div class="pd-stat-val">{{ adv.ortg }}</div><div class="pd-stat-lbl">ORTG</div></div>
-        {% endif %}
     </div>
     {% endif %}
 </div>
 
-<!-- Main Grid: 3 columns on XL, 2 on LG -->
+<!-- Advanced Metrics + Trend Chart: side by side above the main grid -->
+{% if (adv and adv.per is not none) or data.game_logs|length >= 2 %}
+<div class="row g-3 mb-3">
+    {% if adv and adv.per is not none %}
+    <div class="{% if data.game_logs|length >= 2 %}col-md-5{% else %}col-12{% endif %}">
+        <div class="pd-card" style="height:100%;">
+            <div class="pd-card-head"><i class="bi bi-graph-up-arrow"></i> Advanced Metrics</div>
+            <div class="pd-card-body">
+                <div class="d-flex justify-content-around text-center">
+                    <div><div class="pd-stat-val" style="font-size:1.4rem;">{{ adv.per }}</div><div class="pd-stat-lbl">PER</div></div>
+                    <div><div class="pd-stat-val" style="font-size:1.4rem;">{{ adv.ts_pct }}%</div><div class="pd-stat-lbl">TS%</div></div>
+                    <div><div class="pd-stat-val" style="font-size:1.4rem;">{{ adv.usg_pct }}%</div><div class="pd-stat-lbl">USG%</div></div>
+                    <div><div class="pd-stat-val" style="font-size:1.4rem;">{{ adv.ortg }}</div><div class="pd-stat-lbl">ORTG</div></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+    {% if data.game_logs|length >= 2 %}
+    <div class="{% if adv and adv.per is not none %}col-md-7{% else %}col-12{% endif %}">
+        <div class="pd-card" style="height:100%;">
+            <div class="pd-card-head">
+                <span><i class="bi bi-graph-up"></i> Trends</span>
+                <select class="form-select form-select-sm" style="width:auto;font-size:0.68rem;padding:0.15rem 1.5rem 0.15rem 0.4rem;" id="trend-stat" onchange="updateTrendChart()">
+                    <option value="ppg">PTS</option>
+                    <option value="rpg">REB</option>
+                    <option value="apg">AST</option>
+                    <option value="fg_pct">FG%</option>
+                    <option value="three_pct">3PT%</option>
+                </select>
+            </div>
+            <div class="pd-card-body" style="height:140px;padding:0.4rem;">
+                <canvas id="trend-chart"></canvas>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endif %}
+
+<!-- Main Grid: 3 columns on LG -->
 <div class="row g-3">
     <!-- Column 1: Shot Chart + Conditioning + Goals -->
     <div class="col-lg-4 col-md-6">
@@ -290,24 +323,6 @@
             </div>
         </div>
 
-        <!-- Stat Trends -->
-        {% if data.game_logs|length >= 2 %}
-        <div class="pd-card mb-3">
-            <div class="pd-card-head">
-                <span><i class="bi bi-graph-up"></i> Trends</span>
-                <select class="form-select form-select-sm" style="width:auto;font-size:0.68rem;padding:0.15rem 1.5rem 0.15rem 0.4rem;" id="trend-stat" onchange="updateTrendChart()">
-                    <option value="ppg">PTS</option>
-                    <option value="rpg">REB</option>
-                    <option value="apg">AST</option>
-                    <option value="fg_pct">FG%</option>
-                    <option value="three_pct">3PT%</option>
-                </select>
-            </div>
-            <div class="pd-card-body" style="height:160px;padding:0.4rem;">
-                <canvas id="trend-chart"></canvas>
-            </div>
-        </div>
-        {% endif %}
     </div>
 
     <!-- Column 3: Game Logs -->
