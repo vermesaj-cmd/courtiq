@@ -2,6 +2,9 @@ import csv
 import io
 import json
 import os
+import threading
+import time
+import urllib.request
 from flask import Flask, render_template, request, redirect, url_for, jsonify, flash, Response
 from flask_login import LoginManager, UserMixin, login_user, logout_user, login_required, current_user
 
@@ -1470,6 +1473,25 @@ def api_player_trends(player_id):
         data["three_pct"].append(round(g["three_made"] / g["three_attempted"] * 100, 1) if g["three_attempted"] else 0)
 
     return jsonify(data)
+
+
+def keep_alive():
+    """Ping our own /health endpoint every 14 minutes to prevent Render free tier sleep."""
+    app_url = os.environ.get("RENDER_EXTERNAL_URL")
+    if not app_url:
+        return
+    url = f"{app_url}/health"
+    while True:
+        time.sleep(840)  # 14 minutes
+        try:
+            urllib.request.urlopen(url, timeout=10)
+        except Exception:
+            pass
+
+if os.environ.get("RENDER_EXTERNAL_URL"):
+    t = threading.Thread(target=keep_alive, daemon=True)
+    t.start()
+    print("Keep-alive ping started.", flush=True)
 
 
 if __name__ == "__main__":
