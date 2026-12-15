@@ -151,6 +151,20 @@
     </div>
     {% endif %}
 
+    <!-- Conditioning -->
+    {% if data.conditioning %}
+    {% set c = data.conditioning[0] %}
+    <div class="rp-section">
+        <div class="rp-section-title">Conditioning <span style="font-weight:400;color:var(--rp-muted);text-transform:none;letter-spacing:0;">— {{ c.log_date }}</span></div>
+        <div class="rp-adv-grid">
+            {% if c.mile_time_sec %}<div class="rp-adv-box"><div class="rp-adv-val">{{ c.mile_time_sec }}s</div><div class="rp-adv-lbl">Mile Time</div></div>{% endif %}
+            {% if c.shuttle_sec %}<div class="rp-adv-box"><div class="rp-adv-val">{{ c.shuttle_sec }}s</div><div class="rp-adv-lbl">Shuttle</div></div>{% endif %}
+            {% if c.vertical_inches %}<div class="rp-adv-box"><div class="rp-adv-val">{{ c.vertical_inches }}"</div><div class="rp-adv-lbl">Vertical</div></div>{% endif %}
+            {% if c.body_weight %}<div class="rp-adv-box"><div class="rp-adv-val">{{ c.body_weight }}</div><div class="rp-adv-lbl">Weight (lbs)</div></div>{% endif %}
+        </div>
+    </div>
+    {% endif %}
+
     <!-- Evaluations -->
     {% if avgs %}
     <div class="rp-section">
