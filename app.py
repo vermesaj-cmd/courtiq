@@ -221,6 +221,72 @@ def index():
     losses = sum(1 for g in sched_list if g.get("result") == "L")
     upcoming = [g for g in sched_list if not g.get("result")][:3]
 
+    # Team Trends: aggregate game logs per game, compute splits
+    team_trends = []
+    all_logs = conn.execute("SELECT * FROM game_logs ORDER BY game_date").fetchall()
+    games_by_key = {}
+    for log in all_logs:
+        key = (log["game_date"], log["opponent"])
+        if key not in games_by_key:
+            games_by_key[key] = {"result": log["result"], "players": []}
+        games_by_key[key]["players"].append(dict(log))
+
+    if len(games_by_key) >= 3:
+        game_stats = []
+        for key, gdata in games_by_key.items():
+            plist = gdata["players"]
+            result = gdata["result"]
+            if not result:
+                continue
+            pts = sum(p["points"] or 0 for p in plist)
+            reb = sum(p["rebounds"] or 0 for p in plist)
+            ast = sum(p["assists"] or 0 for p in plist)
+            stl = sum(p["steals"] or 0 for p in plist)
+            blk = sum(p["blocks"] or 0 for p in plist)
+            to = sum(p["turnovers"] or 0 for p in plist)
+            fgm = sum(p["fg_made"] or 0 for p in plist)
+            fga = sum(p["fg_attempted"] or 0 for p in plist)
+            tpm = sum(p["three_made"] or 0 for p in plist)
+            tpa = sum(p["three_attempted"] or 0 for p in plist)
+            ftm = sum(p["ft_made"] or 0 for p in plist)
+            fta = sum(p["ft_attempted"] or 0 for p in plist)
+            fg_pct = round(fgm / fga * 100, 1) if fga > 0 else 0
+            three_pct = round(tpm / tpa * 100, 1) if tpa > 0 else 0
+            ft_pct = round(ftm / fta * 100, 1) if fta > 0 else 0
+            game_stats.append({
+                "result": result, "pts": pts, "reb": reb, "ast": ast,
+                "stl": stl, "blk": blk, "to": to,
+                "fg_pct": fg_pct, "three_pct": three_pct, "ft_pct": ft_pct,
+            })
+
+        if game_stats:
+            split_configs = [
+                {"label": "Points", "key": "pts", "unit": "", "higher_better": True},
+                {"label": "Rebounds", "key": "reb", "unit": "", "higher_better": True},
+                {"label": "Assists", "key": "ast", "unit": "", "higher_better": True},
+                {"label": "FG%", "key": "fg_pct", "unit": "%", "higher_better": True},
+                {"label": "3PT%", "key": "three_pct", "unit": "%", "higher_better": True},
+                {"label": "FT%", "key": "ft_pct", "unit": "%", "higher_better": True},
+                {"label": "Turnovers", "key": "to", "unit": "", "higher_better": False},
+            ]
+            for sc in split_configs:
+                vals = [g[sc["key"]] for g in game_stats]
+                avg = round(sum(vals) / len(vals), 1)
+                above = [g for g in game_stats if g[sc["key"]] >= avg]
+                below = [g for g in game_stats if g[sc["key"]] < avg]
+                above_w = sum(1 for g in above if g["result"] == "W")
+                above_l = sum(1 for g in above if g["result"] == "L")
+                below_w = sum(1 for g in below if g["result"] == "W")
+                below_l = sum(1 for g in below if g["result"] == "L")
+                team_trends.append({
+                    "label": sc["label"],
+                    "avg": avg,
+                    "unit": sc["unit"],
+                    "higher_better": sc["higher_better"],
+                    "above_w": above_w, "above_l": above_l,
+                    "below_w": below_w, "below_l": below_l,
+                })
+
     conn.close()
     return render_template("index.html",
         total=total, active=active,
@@ -230,6 +296,7 @@ def index():
         goal_counts={r["status"]: r["cnt"] for r in goal_counts},
         roster=[dict(r) for r in roster],
         wins=wins, losses=losses, upcoming=upcoming,
+        team_trends=team_trends,
     )
 
 

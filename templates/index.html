@@ -150,6 +150,59 @@
     </div>
 </div>
 
+<!-- Team Trends / Splits -->
+{% if team_trends %}
+<div class="card mb-4">
+    <div class="card-header"><i class="bi bi-graph-up"></i> Team Trends</div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-sm mb-0" style="font-size:0.82rem;">
+                <thead>
+                    <tr>
+                        <th style="width:120px;">Stat</th>
+                        <th class="text-center">Avg</th>
+                        <th class="text-center" style="width:35%;">Above Avg</th>
+                        <th class="text-center" style="width:35%;">Below Avg</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for t in team_trends %}
+                    <tr>
+                        <td class="fw-semibold">{{ t.label }}</td>
+                        <td class="text-center text-muted">{{ t.avg }}{{ t.unit }}</td>
+                        <td class="text-center">
+                            {% set above_total = t.above_w + t.above_l %}
+                            {% if above_total > 0 %}
+                            <span class="{% if t.higher_better %}{% if t.above_w > t.above_l %}text-success{% elif t.above_l > t.above_w %}text-danger{% endif %}{% else %}{% if t.above_w > t.above_l %}text-success{% elif t.above_l > t.above_w %}text-danger{% endif %}{% endif %} fw-bold">{{ t.above_w }}-{{ t.above_l }}</span>
+                            <span class="text-muted" style="font-size:0.7rem;">({{ (t.above_w / above_total * 100)|round(0)|int }}%)</span>
+                            {% if t.higher_better %}
+                            <div style="font-size:0.65rem;color:var(--cq-muted);">≥ {{ t.avg }}{{ t.unit }}</div>
+                            {% else %}
+                            <div style="font-size:0.65rem;color:var(--cq-muted);">≥ {{ t.avg }}{{ t.unit }}</div>
+                            {% endif %}
+                            {% else %}
+                            <span class="text-muted">—</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-center">
+                            {% set below_total = t.below_w + t.below_l %}
+                            {% if below_total > 0 %}
+                            <span class="{% if t.below_w > t.below_l %}text-success{% elif t.below_l > t.below_w %}text-danger{% endif %} fw-bold">{{ t.below_w }}-{{ t.below_l }}</span>
+                            <span class="text-muted" style="font-size:0.7rem;">({{ (t.below_w / below_total * 100)|round(0)|int }}%)</span>
+                            <div style="font-size:0.65rem;color:var(--cq-muted);">< {{ t.avg }}{{ t.unit }}</div>
+                            {% else %}
+                            <span class="text-muted">—</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endif %}
+
 <!-- Roster Table -->
 {% if roster %}
 <div class="card">
