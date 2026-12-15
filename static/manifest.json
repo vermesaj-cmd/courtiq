@@ -4,8 +4,8 @@
   "description": "Team Coaching Dashboard",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#13161c",
-  "theme_color": "#c4793c",
+  "background_color": "#0c0e14",
+  "theme_color": "#5b7bf5",
   "orientation": "any",
   "icons": [
     {

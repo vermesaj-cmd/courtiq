@@ -125,7 +125,7 @@
                 <svg viewBox="0 0 500 470" style="max-width:360px; width:100%; margin:0 auto; display:block;">
                     <defs>
                         <radialGradient id="pdGlow" cx="50%" cy="90%" r="60%">
-                            <stop offset="0%" stop-color="#1a1f2e"/><stop offset="100%" stop-color="#0d1117"/>
+                            <stop offset="0%" stop-color="#1c2030"/><stop offset="100%" stop-color="#0c0e14"/>
                         </radialGradient>
                         <radialGradient id="pdHot" cx="50%" cy="50%" r="50%">
                             <stop offset="0%" stop-color="rgba(76,175,80,0.75)"/><stop offset="100%" stop-color="rgba(56,142,60,0.45)"/>
@@ -168,7 +168,7 @@
                     <rect x="170" y="280" width="160" height="190" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="1.5"/>
                     <circle cx="250" cy="280" r="60" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="1.5" stroke-dasharray="6,4"/>
                     <line x1="218" y1="435" x2="282" y2="435" stroke="rgba(255,255,255,0.4)" stroke-width="3"/>
-                    <circle cx="250" cy="424" r="9" fill="none" stroke="#c4793c" stroke-width="2.5"/>
+                    <circle cx="250" cy="424" r="9" fill="none" stroke="#5b7bf5" stroke-width="2.5"/>
                     <line x1="244" y1="432" x2="241" y2="445" stroke="rgba(255,255,255,0.15)" stroke-width="1"/>
                     <line x1="250" y1="433" x2="250" y2="447" stroke="rgba(255,255,255,0.15)" stroke-width="1"/>
                     <line x1="256" y1="432" x2="259" y2="445" stroke="rgba(255,255,255,0.15)" stroke-width="1"/>
@@ -409,7 +409,7 @@ function updateTrendChart() {
         return parts.length > 1 ? 'vs ' + parts[1] : l;
     });
 
-    const colors = {ppg:'#c4793c', rpg:'#4fc3f7', apg:'#66bb6a', fg_pct:'#ab47bc', three_pct:'#ef5350'};
+    const colors = {ppg:'#5b7bf5', rpg:'#4fc3f7', apg:'#66bb6a', fg_pct:'#ab47bc', three_pct:'#ef5350'};
     const statLabels = {ppg:'Points', rpg:'Rebounds', apg:'Assists', fg_pct:'FG%', three_pct:'3PT%'};
 
     if (trendChart) trendChart.destroy();
