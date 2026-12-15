@@ -910,6 +910,80 @@ def api_lineup_stats():
     return jsonify(result)
 
 
+@app.route("/api/lineup-compare", methods=["POST"])
+def api_lineup_compare():
+    data = request.get_json()
+    lineup_a = data.get("lineup_a")
+    lineup_b = data.get("lineup_b")
+    if not lineup_a or not lineup_b:
+        return jsonify({"error": "Need two lineup IDs"}), 400
+
+    config = get_team_config()
+    conn = get_db()
+
+    def get_lineup_full_stats(lid):
+        starters = conn.execute(
+            "SELECT player_id FROM lineup_slots WHERE lineup_id = ? AND slot_order = 1", (int(lid),)
+        ).fetchall()
+        pids = [s["player_id"] for s in starters]
+
+        totals = {"ppg": 0, "rpg": 0, "apg": 0, "spg": 0, "bpg": 0,
+                  "fg_pcts": [], "three_pcts": [], "ft_pcts": [], "heights": [], "names": []}
+
+        for pid in pids:
+            sa = conn.execute(
+                "SELECT * FROM season_averages WHERE player_id = ? AND season = ? LIMIT 1",
+                (int(pid), config["season"]),
+            ).fetchone()
+            p = conn.execute("SELECT first_name, last_name, height_inches, position FROM players WHERE id = ?", (int(pid),)).fetchone()
+
+            if sa:
+                totals["ppg"] += sa["ppg"] or 0
+                totals["rpg"] += sa["rpg"] or 0
+                totals["apg"] += sa["apg"] or 0
+                totals["spg"] += sa["spg"] or 0
+                totals["bpg"] += sa["bpg"] or 0
+                if sa["fg_pct"]: totals["fg_pcts"].append(sa["fg_pct"])
+                if sa["three_pct"]: totals["three_pcts"].append(sa["three_pct"])
+                if sa["ft_pct"]: totals["ft_pcts"].append(sa["ft_pct"])
+            if p:
+                totals["heights"].append(p["height_inches"])
+                totals["names"].append(f"{p['first_name'][0]}. {p['last_name']}")
+
+        games = conn.execute(
+            "SELECT COUNT(*) as gp, SUM(CASE WHEN result='W' THEN 1 ELSE 0 END) as wins, "
+            "SUM(CASE WHEN result='L' THEN 1 ELSE 0 END) as losses, "
+            "AVG(pts_scored) as avg_pts_for, AVG(pts_allowed) as avg_pts_agn "
+            "FROM lineup_games WHERE lineup_id = ?", (int(lid),)
+        ).fetchone()
+
+        lineup = conn.execute("SELECT name FROM lineups WHERE id = ?", (int(lid),)).fetchone()
+
+        return {
+            "name": lineup["name"] if lineup else "Unknown",
+            "players": totals["names"],
+            "ppg": round(totals["ppg"], 1),
+            "rpg": round(totals["rpg"], 1),
+            "apg": round(totals["apg"], 1),
+            "spg": round(totals["spg"], 1),
+            "bpg": round(totals["bpg"], 1),
+            "fg_pct": round(sum(totals["fg_pcts"]) / len(totals["fg_pcts"]), 1) if totals["fg_pcts"] else 0,
+            "three_pct": round(sum(totals["three_pcts"]) / len(totals["three_pcts"]), 1) if totals["three_pcts"] else 0,
+            "ft_pct": round(sum(totals["ft_pcts"]) / len(totals["ft_pcts"]), 1) if totals["ft_pcts"] else 0,
+            "avg_height": round(sum(totals["heights"]) / len(totals["heights"]), 1) if totals["heights"] else 0,
+            "gp": games["gp"] or 0,
+            "wins": games["wins"] or 0,
+            "losses": games["losses"] or 0,
+            "avg_pts_for": round(games["avg_pts_for"], 1) if games["avg_pts_for"] else 0,
+            "avg_pts_agn": round(games["avg_pts_agn"], 1) if games["avg_pts_agn"] else 0,
+        }
+
+    a = get_lineup_full_stats(lineup_a)
+    b = get_lineup_full_stats(lineup_b)
+    conn.close()
+    return jsonify({"a": a, "b": b})
+
+
 @app.route("/api/lineup-shotchart", methods=["POST"])
 def api_lineup_shotchart():
     data = request.get_json()
