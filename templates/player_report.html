@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ data.player.first_name }} {{ data.player.last_name }} — Player Report</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --rp-accent: #5b7bf5;
+            --rp-gold: #d4a44c;
+            --rp-bg: #0c0e14;
+            --rp-card: #141720;
+            --rp-surface: #1c2030;
+            --rp-border: #232840;
+            --rp-text: #e2e0db;
+            --rp-muted: #6b7188;
+        }
+        * { font-family: 'DM Sans', sans-serif; }
+        body { background: var(--rp-bg); color: var(--rp-text); }
+        .rp-wrap { max-width: 900px; margin: 0 auto; padding: 2rem 1.5rem; }
+
+        .rp-header { text-align: center; margin-bottom: 2rem; padding-bottom: 1.5rem; border-bottom: 2px solid var(--rp-border); }
+        .rp-team { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 3px; color: var(--rp-muted); font-weight: 700; }
+        .rp-name { font-size: 2.2rem; font-weight: 800; color: #fff; margin: 0.3rem 0 0.2rem; }
+        .rp-meta { font-size: 0.85rem; color: var(--rp-muted); }
+        .rp-meta span { margin: 0 0.4rem; }
+        .rp-badge { display: inline-block; background: var(--rp-accent); color: #fff; font-size: 0.7rem; font-weight: 800; padding: 0.2rem 0.6rem; border-radius: 20px; margin-right: 0.3rem; }
+
+        .rp-section { margin-bottom: 1.5rem; }
+        .rp-section-title { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 2px; color: var(--rp-accent); font-weight: 700; margin-bottom: 0.8rem; padding-bottom: 0.4rem; border-bottom: 1px solid var(--rp-border); }
+
+        .rp-stats-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.6rem; }
+        .rp-stat-box { background: var(--rp-card); border: 1px solid var(--rp-border); border-radius: 10px; padding: 0.8rem 0.4rem; text-align: center; }
+        .rp-stat-val { font-size: 1.5rem; font-weight: 800; color: #fff; line-height: 1.1; }
+        .rp-stat-lbl { font-size: 0.55rem; text-transform: uppercase; letter-spacing: 1.5px; color: var(--rp-muted); font-weight: 600; margin-top: 0.2rem; }
+
+        .rp-adv-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.6rem; }
+        .rp-adv-box { background: var(--rp-surface); border-radius: 8px; padding: 0.6rem; text-align: center; }
+        .rp-adv-val { font-size: 1.3rem; font-weight: 800; color: var(--rp-gold); }
+        .rp-adv-lbl { font-size: 0.55rem; text-transform: uppercase; letter-spacing: 1px; color: var(--rp-muted); font-weight: 600; }
+
+        .rp-eval-cat { font-size: 0.6rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--rp-muted); margin-bottom: 0.3rem; margin-top: 0.6rem; }
+        .rp-eval-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 0.4rem; }
+        .rp-eval-item { text-align: center; background: var(--rp-card); border-radius: 8px; padding: 0.4rem 0.2rem; }
+        .rp-eval-score { font-size: 1.1rem; font-weight: 800; }
+        .rp-eval-label { font-size: 0.5rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--rp-muted); font-weight: 600; }
+        .rp-eval-bar { height: 3px; border-radius: 2px; margin-top: 3px; }
+        .rp-hi { color: var(--rp-gold); }
+        .rp-md { color: var(--rp-accent); }
+        .rp-lo { color: #ef5350; }
+        .bar-hi { background: var(--rp-gold); }
+        .bar-md { background: var(--rp-accent); }
+        .bar-lo { background: #ef5350; }
+
+        .rp-shot-chart { text-align: center; }
+        .rp-shot-chart svg { max-width: 320px; width: 100%; }
+        .zone-pct { font-size: 18px; font-weight: 800; fill: #fff; text-anchor: middle; }
+        .zone-name { font-size: 9px; font-weight: 600; fill: rgba(255,255,255,0.5); text-anchor: middle; }
+        .zone-detail { font-size: 10px; fill: rgba(255,255,255,0.4); text-anchor: middle; }
+
+        .rp-film-list { list-style: none; padding: 0; margin: 0; }
+        .rp-film-item { display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0.7rem; background: var(--rp-card); border-radius: 8px; margin-bottom: 0.4rem; font-size: 0.8rem; }
+        .rp-film-link { color: var(--rp-accent); text-decoration: none; font-weight: 600; }
+        .rp-film-link:hover { text-decoration: underline; }
+
+        .rp-trend-chart { background: var(--rp-card); border-radius: 10px; padding: 1rem; }
+
+        .rp-game-table { font-size: 0.75rem; }
+        .rp-game-table th { font-size: 0.6rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--rp-muted); font-weight: 700; }
+
+        .rp-footer { text-align: center; margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--rp-border); font-size: 0.65rem; color: var(--rp-muted); }
+
+        .rp-back { position: fixed; top: 1rem; left: 1rem; z-index: 100; }
+
+        @media print {
+            .rp-back, .no-print { display: none !important; }
+            body { background: #fff; color: #111; }
+            .rp-stat-box, .rp-adv-box, .rp-eval-item, .rp-film-item, .rp-trend-chart { background: #f5f5f5; border-color: #ddd; }
+            .rp-stat-val, .rp-name { color: #111; }
+        }
+
+        @media (max-width: 576px) {
+            .rp-stats-grid { grid-template-columns: repeat(3, 1fr); }
+            .rp-adv-grid { grid-template-columns: repeat(2, 1fr); }
+            .rp-name { font-size: 1.6rem; }
+            .rp-wrap { padding: 1rem; }
+        }
+    </style>
+</head>
+<body>
+{% set p = data.player %}
+{% set sa = data.season_averages[0] if data.season_averages else {} %}
+{% set eval_data = data.eval_data %}
+{% set avgs = eval_data.averages if eval_data.evaluated else None %}
+{% set adv = data.advanced_metrics %}
+
+<a href="/players/{{ p.id }}" class="rp-back btn btn-sm btn-outline-secondary no-print"><i class="bi bi-arrow-left"></i> Back</a>
+
+<div class="rp-wrap">
+
+    <!-- Header -->
+    <div class="rp-header">
+        <div class="rp-team">{{ config.team_name }} · {{ config.season }} Season</div>
+        <div class="rp-name">
+            {% if p.jersey_number %}<span style="color:var(--rp-muted);font-size:1.4rem;">#{{ p.jersey_number }}</span> {% endif %}{{ p.first_name }} {{ p.last_name }}
+        </div>
+        <div class="rp-meta">
+            <span class="rp-badge">{{ p.position }}</span>
+            <span>{{ height_to_display(p.height_inches) }}</span>
+            {% if p.weight %}<span>· {{ p.weight }} lbs</span>{% endif %}
+            {% if p.wingspan_inches %}<span>· {{ height_to_display(p.wingspan_inches) }} WS</span>{% endif %}
+            <span>· Class of {{ p.grad_year }}</span>
+            {% if p.gpa %}<span>· {{ p.gpa }} GPA</span>{% endif %}
+        </div>
+    </div>
+
+    <!-- Season Averages -->
+    {% if sa %}
+    <div class="rp-section">
+        <div class="rp-section-title">Season Averages</div>
+        <div class="rp-stats-grid">
+            <div class="rp-stat-box"><div class="rp-stat-val">{{ sa.games_played or 0 }}</div><div class="rp-stat-lbl">Games</div></div>
+            <div class="rp-stat-box"><div class="rp-stat-val">{{ sa.ppg or 0 }}</div><div class="rp-stat-lbl">PPG</div></div>
+            <div class="rp-stat-box"><div class="rp-stat-val">{{ sa.rpg or 0 }}</div><div class="rp-stat-lbl">RPG</div></div>
+            <div class="rp-stat-box"><div class="rp-stat-val">{{ sa.apg or 0 }}</div><div class="rp-stat-lbl">APG</div></div>
+            <div class="rp-stat-box"><div class="rp-stat-val">{{ sa.mpg or 0 }}</div><div class="rp-stat-lbl">MPG</div></div>
+            <div class="rp-stat-box"><div class="rp-stat-val">{{ sa.spg or 0 }}</div><div class="rp-stat-lbl">SPG</div></div>
+            <div class="rp-stat-box"><div class="rp-stat-val">{{ sa.bpg or 0 }}</div><div class="rp-stat-lbl">BPG</div></div>
+            <div class="rp-stat-box"><div class="rp-stat-val">{{ sa.fg_pct or 0 }}%</div><div class="rp-stat-lbl">FG%</div></div>
+            <div class="rp-stat-box"><div class="rp-stat-val">{{ sa.three_pct or 0 }}%</div><div class="rp-stat-lbl">3PT%</div></div>
+            <div class="rp-stat-box"><div class="rp-stat-val">{{ sa.ft_pct or 0 }}%</div><div class="rp-stat-lbl">FT%</div></div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Advanced Metrics -->
+    {% if adv and adv.per is not none %}
+    <div class="rp-section">
+        <div class="rp-section-title">Advanced Metrics</div>
+        <div class="rp-adv-grid">
+            <div class="rp-adv-box"><div class="rp-adv-val">{{ adv.per }}</div><div class="rp-adv-lbl">PER</div></div>
+            <div class="rp-adv-box"><div class="rp-adv-val">{{ adv.ts_pct }}%</div><div class="rp-adv-lbl">True Shooting</div></div>
+            <div class="rp-adv-box"><div class="rp-adv-val">{{ adv.usg_pct }}%</div><div class="rp-adv-lbl">Usage Rate</div></div>
+            <div class="rp-adv-box"><div class="rp-adv-val">{{ adv.ortg }}</div><div class="rp-adv-lbl">Off. Rating</div></div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Evaluations -->
+    {% if avgs %}
+    <div class="rp-section">
+        <div class="rp-section-title">Evaluation Ratings <span style="font-weight:400;color:var(--rp-muted);text-transform:none;letter-spacing:0;">— {{ eval_data.num_evaluations }} eval{{ 's' if eval_data.num_evaluations != 1 }}</span></div>
+        {% set categories = [
+            ('Athleticism', [('Speed', avgs.speed), ('Vertical', avgs.vertical), ('Agility', avgs.agility), ('Strength', avgs.strength), ('Endurance', avgs.endurance)]),
+            ('Skills', [('Ball Handling', avgs.ball_handling), ('Passing', avgs.passing), ('Shooting', avgs.shooting_form), ('Post Moves', avgs.post_moves), ('Off-Ball', avgs.off_ball_movement), ('Transition', avgs.transition_play)]),
+            ('Intangibles', [('Basketball IQ', avgs.basketball_iq), ('Motor', avgs.motor), ('Coachability', avgs.coachability), ('Leadership', avgs.leadership), ('Clutch', avgs.clutch), ('Defense', avgs.defensive_instincts)])
+        ] %}
+        {% for cat_name, fields in categories %}
+        <div class="rp-eval-cat">{{ cat_name }}</div>
+        <div class="rp-eval-row">
+            {% for name, val in fields %}
+            <div class="rp-eval-item">
+                <div class="rp-eval-score {% if val and val >= 7 %}rp-hi{% elif val and val >= 4 %}rp-md{% else %}rp-lo{% endif %}">{{ val or '—' }}</div>
+                <div class="rp-eval-label">{{ name }}</div>
+                {% if val %}<div class="rp-eval-bar {% if val >= 7 %}bar-hi{% elif val >= 4 %}bar-md{% else %}bar-lo{% endif %}" style="width:{{ val * 10 }}%;"></div>{% endif %}
+            </div>
+            {% endfor %}
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- Shot Chart + Trend side by side -->
+    <div class="row g-3 mb-3">
+        <!-- Shot Chart -->
+        {% set has_shot_data = data.shot_chart|selectattr('fg_attempted', 'gt', 0)|list|length > 0 %}
+        {% if has_shot_data %}
+        <div class="{% if data.game_logs|length >= 2 %}col-md-5{% else %}col-12{% endif %}">
+            <div class="rp-section mb-0">
+                <div class="rp-section-title">Shot Chart</div>
+                <div class="rp-shot-chart">
+                    <svg viewBox="0 0 500 470" xmlns="http://www.w3.org/2000/svg">
+                        <defs>
+                            <radialGradient id="rpHot" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="rgba(76,175,80,0.75)"/><stop offset="100%" stop-color="rgba(56,142,60,0.45)"/></radialGradient>
+                            <radialGradient id="rpAvg" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="rgba(255,193,7,0.7)"/><stop offset="100%" stop-color="rgba(245,127,23,0.4)"/></radialGradient>
+                            <radialGradient id="rpCold" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="rgba(239,83,80,0.7)"/><stop offset="100%" stop-color="rgba(198,40,40,0.4)"/></radialGradient>
+                        </defs>
+                        <rect x="0" y="0" width="500" height="470" fill="#0c0e14" rx="4"/>
+                        {% for z in data.shot_chart %}
+                        {% if z.fg_attempted > 0 %}
+                            {% set pct = z.fg_made / z.fg_attempted * 100 %}
+                            {% set grad = 'url(#rpHot)' if pct >= 45 else ('url(#rpAvg)' if pct >= 30 else 'url(#rpCold)') %}
+                        {% else %}
+                            {% set grad = '#161b22' %}
+                        {% endif %}
+                        {% if z.zone_id == 10 %}<path d="M 30,160 L 470,160 L 470,0 L 0,0 L 0,160 Z" fill="{{ grad }}" stroke="#30363d" stroke-width="1"/>
+                        {% elif z.zone_id == 9 %}<polygon points="0,160 30,160 30,310 0,310" fill="{{ grad }}" stroke="#30363d" stroke-width="1"/>
+                        {% elif z.zone_id == 11 %}<polygon points="500,160 470,160 470,310 500,310" fill="{{ grad }}" stroke="#30363d" stroke-width="1"/>
+                        {% elif z.zone_id == 7 %}<rect x="0" y="310" width="30" height="160" fill="{{ grad }}" stroke="#30363d" stroke-width="1"/>
+                        {% elif z.zone_id == 8 %}<rect x="470" y="310" width="30" height="160" fill="{{ grad }}" stroke="#30363d" stroke-width="1"/>
+                        {% elif z.zone_id == 5 %}<polygon points="30,310 170,280 170,160 30,160" fill="{{ grad }}" stroke="#30363d" stroke-width="1"/>
+                        {% elif z.zone_id == 6 %}<polygon points="470,310 330,280 330,160 470,160" fill="{{ grad }}" stroke="#30363d" stroke-width="1"/>
+                        {% elif z.zone_id == 3 %}<polygon points="30,470 170,470 170,280 30,310" fill="{{ grad }}" stroke="#30363d" stroke-width="1"/>
+                        {% elif z.zone_id == 4 %}<polygon points="470,470 330,470 330,280 470,310" fill="{{ grad }}" stroke="#30363d" stroke-width="1"/>
+                        {% elif z.zone_id == 2 %}<path d="M 170,280 L 330,280 L 330,470 L 170,470 Z" fill="{{ grad }}" stroke="#30363d" stroke-width="1"/>
+                        {% elif z.zone_id == 1 %}<circle cx="250" cy="418" r="38" fill="{{ grad }}" stroke="#30363d" stroke-width="1"/>
+                        {% endif %}
+                        {% endfor %}
+                        <rect x="0" y="0" width="500" height="470" fill="none" stroke="#30363d" stroke-width="2.5" rx="4"/>
+                        <path d="M 30,470 L 30,310 Q 30,145 250,125 Q 470,145 470,310 L 470,470" fill="none" stroke="rgba(255,255,255,0.25)" stroke-width="2"/>
+                        <rect x="170" y="280" width="160" height="190" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="1.5"/>
+                        <circle cx="250" cy="280" r="60" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="1.5" stroke-dasharray="6,4"/>
+                        {% for z in data.shot_chart %}
+                        {% if z.fg_attempted > 0 %}
+                            {% set pct = (z.fg_made / z.fg_attempted * 100)|round(0)|int %}
+                            {% set detail = z.fg_made|string + '/' + z.fg_attempted|string %}
+                        {% else %}
+                            {% set pct = None %}{% set detail = None %}
+                        {% endif %}
+                        {% set coords = {1:(250,410), 2:(250,340), 3:(100,385), 4:(400,385), 5:(100,235), 6:(400,235), 7:(15,385), 8:(485,385), 9:(15,235), 10:(250,75), 11:(485,235)} %}
+                        {% set names = {1:'RIM', 2:'PAINT', 3:'L MID', 4:'R MID', 5:'L ELBOW', 6:'R ELBOW', 7:'LC3', 8:'RC3', 9:'LW3', 10:'TOP 3', 11:'RW3'} %}
+                        {% set name_y = {1:397, 2:325, 3:370, 4:370, 5:220, 6:220, 7:370, 8:370, 9:220, 10:60, 11:220} %}
+                        {% set det_y = {1:425, 2:355, 3:400, 4:400, 5:250, 6:250, 7:400, 8:400, 9:250, 10:90, 11:250} %}
+                        <text class="zone-name" x="{{ coords[z.zone_id][0] }}" y="{{ name_y[z.zone_id] }}">{{ names[z.zone_id] }}</text>
+                        <text class="zone-pct" x="{{ coords[z.zone_id][0] }}" y="{{ coords[z.zone_id][1] }}">{% if pct is not none %}{{ pct }}%{% else %}—{% endif %}</text>
+                        <text class="zone-detail" x="{{ coords[z.zone_id][0] }}" y="{{ det_y[z.zone_id] }}">{% if detail %}{{ detail }}{% endif %}</text>
+                        {% endfor %}
+                    </svg>
+                    <div class="d-flex justify-content-center gap-3 mt-1" style="font-size:0.65rem;">
+                        <span style="color:rgba(76,175,80,0.9);">&#9679; ≥45%</span>
+                        <span style="color:rgba(255,193,7,0.9);">&#9679; 30–45%</span>
+                        <span style="color:rgba(239,83,80,0.9);">&#9679; <30%</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Trend Chart -->
+        {% if data.game_logs|length >= 2 %}
+        <div class="{% if has_shot_data %}col-md-7{% else %}col-12{% endif %}">
+            <div class="rp-section mb-0">
+                <div class="rp-section-title d-flex justify-content-between align-items-center">
+                    <span>Performance Trend</span>
+                    <select class="form-select form-select-sm no-print" style="width:auto;font-size:0.65rem;padding:0.15rem 1.5rem 0.15rem 0.4rem;" id="trend-stat" onchange="updateTrendChart()">
+                        <option value="ppg">PTS</option>
+                        <option value="rpg">REB</option>
+                        <option value="apg">AST</option>
+                        <option value="fg_pct">FG%</option>
+                        <option value="three_pct">3PT%</option>
+                    </select>
+                </div>
+                <div class="rp-trend-chart" style="height:200px;">
+                    <canvas id="trend-chart"></canvas>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Game Log -->
+    {% if data.game_logs %}
+    <div class="rp-section">
+        <div class="rp-section-title">Game Log</div>
+        <div class="table-responsive">
+            <table class="table table-sm rp-game-table mb-0">
+                <thead>
+                    <tr><th>Date</th><th>Opponent</th><th></th><th>MIN</th><th>PTS</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th><th>FG</th><th>3PT</th><th>FT</th><th>TO</th><th>PF</th>{% if film_games %}<th></th>{% endif %}</tr>
+                </thead>
+                <tbody>
+                    {% for g in data.game_logs %}
+                    <tr>
+                        <td style="white-space:nowrap;">{{ g.game_date }}</td>
+                        <td>{{ g.opponent }}</td>
+                        <td>{% if g.result %}<span class="badge {% if g.result == 'W' %}bg-success{% else %}bg-danger{% endif %}" style="font-size:0.55rem;">{{ g.result }}</span>{% endif %}</td>
+                        <td>{{ g.minutes }}</td>
+                        <td class="fw-bold">{{ g.points }}</td>
+                        <td>{{ g.rebounds }}</td>
+                        <td>{{ g.assists }}</td>
+                        <td>{{ g.steals }}</td>
+                        <td>{{ g.blocks }}</td>
+                        <td style="white-space:nowrap;">{{ g.fg_made }}/{{ g.fg_attempted }}</td>
+                        <td style="white-space:nowrap;">{{ g.three_made }}/{{ g.three_attempted }}</td>
+                        <td style="white-space:nowrap;">{{ g.ft_made }}/{{ g.ft_attempted }}</td>
+                        <td>{{ g.turnovers }}</td>
+                        <td>{{ g.fouls }}</td>
+                        {% if film_games %}<td>{% if g.film_url %}<a href="{{ g.film_url }}" target="_blank" class="text-info" style="font-size:0.7rem;"><i class="bi bi-camera-video-fill"></i></a>{% endif %}</td>{% endif %}
+                    </tr>
+                    {% if g.notes %}
+                    <tr><td colspan="{% if film_games %}15{% else %}14{% endif %}" style="font-size:0.7rem;color:var(--rp-muted);padding:0.1rem 0.4rem 0.4rem 2rem;border:none;"><i class="bi bi-chat-left-text" style="font-size:0.6rem;"></i> {{ g.notes }}</td></tr>
+                    {% endif %}
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Film -->
+    {% if film_games %}
+    <div class="rp-section">
+        <div class="rp-section-title">Film</div>
+        <ul class="rp-film-list">
+            {% for g in film_games %}
+            <li class="rp-film-item">
+                <span>
+                    {% if g.result %}<span class="badge {% if g.result == 'W' %}bg-success{% else %}bg-danger{% endif %}" style="font-size:0.55rem;">{{ g.result }}</span>{% endif %}
+                    vs {{ g.opponent }} — {{ g.game_date }}
+                </span>
+                <a href="{{ g.film_url }}" target="_blank" class="rp-film-link"><i class="bi bi-play-circle"></i> Watch</a>
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+
+    <!-- Footer -->
+    <div class="rp-footer">
+        Generated by CourtIQ · {{ config.team_name }} · {{ config.season }}
+    </div>
+</div>
+
+{% if data.game_logs|length >= 2 %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script>
+let trendChart = null;
+let trendData = null;
+
+fetch('/api/player/{{ p.id }}/trends')
+    .then(r => r.json())
+    .then(data => {
+        trendData = data;
+        updateTrendChart();
+    });
+
+function updateTrendChart() {
+    if (!trendData) return;
+    const stat = document.getElementById('trend-stat').value;
+    const labels = trendData.labels.map(l => {
+        const parts = l.split(' vs ');
+        return parts.length > 1 ? 'vs ' + parts[1] : l;
+    });
+    const colors = {ppg:'#5b7bf5', rpg:'#4fc3f7', apg:'#66bb6a', fg_pct:'#ab47bc', three_pct:'#ef5350'};
+    const ctx = document.getElementById('trend-chart').getContext('2d');
+    if (trendChart) trendChart.destroy();
+    trendChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: [{
+                data: trendData[stat],
+                borderColor: colors[stat],
+                backgroundColor: colors[stat] + '22',
+                borderWidth: 2,
+                pointRadius: 3,
+                pointBackgroundColor: colors[stat],
+                fill: true,
+                tension: 0.3,
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { ticks: { font: { size: 9 }, color: '#6b7188', maxRotation: 45 }, grid: { color: '#232840' } },
+                y: { ticks: { font: { size: 10 }, color: '#6b7188' }, grid: { color: '#232840' } }
+            }
+        }
+    });
+}
+</script>
+{% endif %}
+</body>
+</html>

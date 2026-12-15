@@ -407,6 +407,16 @@ def player_detail(player_id):
     return render_template("player_detail.html", data=data)
 
 
+@app.route("/players/<int:player_id>/report")
+def player_report(player_id):
+    data = get_player_full(player_id)
+    if not data:
+        return "Player not found", 404
+    config = get_team_config()
+    film_games = [g for g in data["game_logs"] if g.get("film_url")]
+    return render_template("player_report.html", data=data, config=config, film_games=film_games)
+
+
 # ── Edit Player ───────────────────────────────────────────────────
 @app.route("/players/<int:player_id>/edit", methods=["GET", "POST"])
 def edit_player(player_id):
